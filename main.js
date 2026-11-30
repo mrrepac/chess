@@ -16551,6 +16551,8 @@ function restorePuzzleSeries(raw) {
 // src/puzzle-mode.ts
 var labels2 = {
   title: ["Puzzles", "\u0417\u0430\u0434\u0430\u0447\u0438"],
+  details: ["More", "\u0415\u0449\u0451"],
+  detailsLabel: ["More puzzle options and details", "\u0415\u0449\u0451 \u043E \u0437\u0430\u0434\u0430\u0447\u0435 \u0438 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445"],
   close: ["Back to game", "\u041A \u043F\u0430\u0440\u0442\u0438\u0438"],
   theme: ["Theme", "\u0422\u0435\u043C\u0430"],
   allThemes: ["All themes", "\u0412\u0441\u0435 \u0442\u0435\u043C\u044B"],
@@ -16566,14 +16568,13 @@ var labels2 = {
   black: ["Black to move", "\u0425\u043E\u0434 \u0447\u0451\u0440\u043D\u044B\u0445"],
   move: ["You played", "\u0412\u044B \u0441\u044B\u0433\u0440\u0430\u043B\u0438"],
   reply: ["Reply", "\u041E\u0442\u0432\u0435\u0442"],
-  otherMove: ["This puzzle has a different continuation. Try again.", "\u0412 \u0440\u0435\u0448\u0435\u043D\u0438\u0438 \u044D\u0442\u043E\u0439 \u0437\u0430\u0434\u0430\u0447\u0438 \u0434\u0440\u0443\u0433\u043E\u0439 \u0445\u043E\u0434. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437."],
-  hint: ["Show the piece", "\u041F\u043E\u0434\u0441\u0432\u0435\u0442\u0438\u0442\u044C \u0444\u0438\u0433\u0443\u0440\u0443"],
-  source: ["Try the piece on", "\u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u043F\u043E\u0439\u0442\u0438 \u0444\u0438\u0433\u0443\u0440\u043E\u0439 \u0441 \u043F\u043E\u043B\u044F"],
+  otherMove: ["Try another move", "\u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439 \u0445\u043E\u0434"],
+  hint: ["Piece hint", "\u041F\u043E\u0434\u0441\u043A\u0430\u0437\u043A\u0430"],
+  source: ["Move from", "\u0425\u043E\u0434 \u0441"],
   reveal: ["Show move", "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0445\u043E\u0434"],
   assisted: ["Shown move", "\u041F\u043E\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0445\u043E\u0434"],
   solved: ["Puzzle solved!", "\u0417\u0430\u0434\u0430\u0447\u0430 \u0440\u0435\u0448\u0435\u043D\u0430!"],
   shown: ["Solution played through.", "\u0420\u0435\u0448\u0435\u043D\u0438\u0435 \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u043D\u043E."],
-  uncredited: ["Moves were shown. You can solve this puzzle again on your own.", "\u041E\u0434\u0438\u043D \u0438\u0437 \u0445\u043E\u0434\u043E\u0432 \u0431\u044B\u043B \u043F\u043E\u043A\u0430\u0437\u0430\u043D. \u041C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u0438 \u0440\u0435\u0448\u0438\u0442\u044C \u0437\u0430\u0434\u0430\u0447\u0443 \u0441\u0430\u043C\u043E\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u043D\u043E."],
   next: ["Next puzzle", "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u0437\u0430\u0434\u0430\u0447\u0430"],
   skip: ["Skip", "\u041F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C"],
   retry: ["Try again", "\u0420\u0435\u0448\u0438\u0442\u044C \u0437\u0430\u043D\u043E\u0432\u043E"],
@@ -16590,6 +16591,7 @@ var labels2 = {
   hardTier: ["Hard", "\u0421\u043B\u043E\u0436\u043D\u0430\u044F"],
   clean: ["Mistake-free", "\u0411\u0435\u0437 \u043E\u0448\u0438\u0431\u043E\u043A"],
   training: ["Practice series", "\u0422\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043E\u0447\u043D\u0430\u044F \u0441\u0435\u0440\u0438\u044F"],
+  noPoints: ["No points", "\u0411\u0435\u0437 \u0431\u0430\u043B\u043B\u043E\u0432"],
   provisional: ["Series points", "\u0411\u0430\u043B\u043B\u044B \u0441\u0435\u0440\u0438\u0438"],
   rules: ["5 easy at 1 point each, 4 medium at 2, 3 hard at 3. All 12 mistake-free earn 22 points.", "5 \u043B\u0451\u0433\u043A\u0438\u0445 \u043F\u043E 1 \u0431\u0430\u043B\u043B\u0443, 4 \u0441\u0440\u0435\u0434\u043D\u0438\u0435 \u043F\u043E 2, 3 \u0441\u043B\u043E\u0436\u043D\u044B\u0435 \u043F\u043E 3. \u0417\u0430 \u0432\u0441\u0435 12 \u0431\u0435\u0437 \u043E\u0448\u0438\u0431\u043E\u043A \u2014 22 \u0431\u0430\u043B\u043B\u0430."],
   forfeited: ["A wrong move or a shown move turns the series into practice. You can keep solving.", "\u041F\u043E\u0441\u043B\u0435 \u043E\u0448\u0438\u0431\u043A\u0438 \u0438\u043B\u0438 \u043F\u043E\u043A\u0430\u0437\u0430 \u0445\u043E\u0434\u0430 \u0441\u0435\u0440\u0438\u044F \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u0435\u0442\u0441\u044F \u0431\u0435\u0437 \u0431\u0430\u043B\u043B\u043E\u0432."],
@@ -16599,6 +16601,7 @@ var labels2 = {
   wins: ["Clean series", "\u0427\u0438\u0441\u0442\u044B\u0445 \u043F\u0440\u043E\u0445\u043E\u0436\u0434\u0435\u043D\u0438\u0439"],
   lastWin: ["Latest completion", "\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0435\u0435 \u043F\u0440\u043E\u0445\u043E\u0436\u0434\u0435\u043D\u0438\u0435"],
   newSeries: ["New series", "\u041D\u043E\u0432\u0430\u044F \u0441\u0435\u0440\u0438\u044F"],
+  revealClean: ["Reveal for no points", "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0431\u0435\u0437 \u0437\u0430\u0447\u0451\u0442\u0430"],
   showWithoutScore: ["Show move and forfeit series points", "\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0445\u043E\u0434 \u0431\u0435\u0437 \u0437\u0430\u0447\u0451\u0442\u0430 \u0441\u0435\u0440\u0438\u0438"],
   hintKeepsScore: ["Highlighting the piece keeps your series eligible for points.", "\u041F\u043E\u0434\u0441\u0432\u0435\u0442\u043A\u0430 \u0444\u0438\u0433\u0443\u0440\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442 \u0437\u0430\u0447\u0451\u0442 \u0441\u0435\u0440\u0438\u0438."],
   restart: ["Start a new series", "\u041D\u0430\u0447\u0430\u0442\u044C \u043D\u043E\u0432\u0443\u044E \u0441\u0435\u0440\u0438\u044E"],
@@ -16647,6 +16650,7 @@ var PuzzleMode = class {
     this.seriesLast = null;
     this.seriesPlayerMove = null;
     this.seriesHint = null;
+    this.detailsOpen = false;
     this.confirmRestart = false;
     this.transition = null;
     this.seriesMode = !!series;
@@ -16700,6 +16704,7 @@ var PuzzleMode = class {
     if (!this.opened)
       return;
     this.opened = false;
+    this.detailsOpen = false;
     this.confirmRestart = false;
     this.transition = null;
     this.update();
@@ -16915,10 +16920,23 @@ var PuzzleMode = class {
     this.host.hidden = !this.opened;
     if (!this.opened)
       return;
+    const run = this.seriesMode ? this.seriesState?.active : null;
+    this.host.dataset.puzzleMode = run ? "series" : "free";
     const header = this.host.createDiv({ cls: "chess-puzzle-toolbar" });
-    header.createEl("strong", { text: t2("title") });
-    const filters = header.createDiv({ cls: "chess-puzzle-controls" });
-    if (this.series) {
+    const heading = header.createEl("strong", { cls: "chess-puzzle-position", text: t2("free") });
+    const toggle = this.button(header, "details", "details", () => {
+      this.detailsOpen = !this.detailsOpen;
+      this.confirmRestart = false;
+      this.render();
+    });
+    toggle.setAttribute("aria-label", t2("detailsLabel"));
+    toggle.setAttribute("title", t2("detailsLabel"));
+    toggle.setAttribute("aria-expanded", String(this.detailsOpen));
+    this.button(header, "close", "close", () => this.close());
+    const play2 = this.host.createDiv({ cls: "chess-puzzle-play" });
+    const details = this.detailsOpen ? this.host.createDiv({ cls: "chess-puzzle-details" }) : null;
+    const filters = details?.createDiv({ cls: "chess-puzzle-controls" });
+    if (filters && this.series) {
       this.select(
         filters,
         "mode",
@@ -16932,39 +16950,41 @@ var PuzzleMode = class {
         }
       );
     }
-    this.button(header, "close", "close", () => this.close());
-    const overview = this.host.createDiv({ cls: "chess-puzzle-overview" });
-    const play2 = this.host.createDiv({ cls: "chess-puzzle-play" });
-    if (this.seriesMode && this.seriesState?.active)
-      this.renderSeries(this.seriesState.active, overview, play2);
+    if (run)
+      this.renderSeries(run, heading, play2, details);
     else
-      this.renderFree(filters, overview, play2);
+      this.renderFree(play2, details, filters);
     if (focus) {
-      const target = this.host.querySelector(`[data-puzzle-key="${focus}"]:not(:disabled)`) ?? this.host.querySelector("[data-puzzle-key=keep-series], [data-puzzle-key=new-series], [data-puzzle-key=next]") ?? this.host.querySelector("[data-puzzle-key=close]");
+      const target = this.host.querySelector(`[data-puzzle-key="${focus}"]:not(:disabled)`) ?? this.host.querySelector("[data-puzzle-key=keep-series]") ?? (focus === "keep-series" ? this.host.querySelector("[data-puzzle-key=restart]") : null) ?? this.host.querySelector("[data-puzzle-key=new-series], [data-puzzle-key=next], [data-puzzle-key=repeat]") ?? this.host.querySelector("[data-puzzle-key=reveal], [data-puzzle-key=reset-filters]") ?? toggle;
       target?.focus({ preventScroll: true });
     }
   }
-  renderFree(filters, overview, play2) {
-    const locale = import_obsidian6.moment.locale() === "ru" ? "ru" : "en";
+  renderFree(play2, details, filters) {
     const pool = this.currentPool();
     const failedCount = this.failedIds().length;
     this.displayedFailedCount = failedCount;
-    const themeOptions = [["all", t2("allThemes")]];
-    if (failedCount > 0 || this.theme === "mistakes") {
-      themeOptions.push(["mistakes", `${t2("mistakesTheme")} (${failedCount})`]);
-    }
-    for (const theme of PUZZLE_THEMES)
-      themeOptions.push([theme.key, theme[locale]]);
-    this.select(filters, "theme", this.theme, themeOptions, (value) => this.setFilters(value, this.level));
-    this.select(filters, "difficulty", this.level, [
-      ["all", t2("allLevels")],
-      ["easy", t2("easy")],
-      ["medium", t2("medium")],
-      ["hard", t2("hard")]
-    ], (value) => this.setFilters(this.theme, value));
     this.displayedSolvedCount = this.solvedCount();
-    const progress = `${t2("progress")} \xB7 ${this.displayedSolvedCount} / ${pool.length}`;
-    overview.createSpan({ cls: "chess-review-progress", text: this.puzzle ? `${progress} \xB7 ${t2("rating")} ${this.puzzle.rating}` : progress });
+    if (details && filters) {
+      const locale = import_obsidian6.moment.locale() === "ru" ? "ru" : "en";
+      const themeOptions = [["all", t2("allThemes")]];
+      if (failedCount > 0 || this.theme === "mistakes") {
+        themeOptions.push(["mistakes", `${t2("mistakesTheme")} (${failedCount})`]);
+      }
+      for (const theme of PUZZLE_THEMES)
+        themeOptions.push([theme.key, theme[locale]]);
+      this.select(filters, "theme", this.theme, themeOptions, (value) => this.setFilters(value, this.level));
+      this.select(filters, "difficulty", this.level, [
+        ["all", t2("allLevels")],
+        ["easy", t2("easy")],
+        ["medium", t2("medium")],
+        ["hard", t2("hard")]
+      ], (value) => this.setFilters(this.theme, value));
+      const progress = `${t2("progress")} \xB7 ${this.displayedSolvedCount} / ${pool.length}`;
+      details.createSpan({ cls: "chess-review-progress", text: this.puzzle ? `${progress} \xB7 ${t2("rating")} ${this.puzzle.rating}` : progress });
+      this.renderMoveLine(details, this.lastPlayer, this.last, this.justShown);
+      if (this.finished && this.puzzle)
+        this.renderThemes(details, this.puzzle);
+    }
     const feedback = play2.createDiv({ cls: "chess-review-reason", attr: { role: "status" } });
     const actions = play2.createDiv({ cls: "chess-review-summary" });
     if (this.puzzle)
@@ -16977,44 +16997,36 @@ var PuzzleMode = class {
       this.button(actions, "reset-filters", "reset", () => this.setFilters("all", "all"));
     }
   }
-  renderSeries(run, overview, play2) {
+  renderSeries(run, heading, play2, details) {
     const puzzle = getSeriesPuzzle(run);
     const tier = seriesTier(run.index);
     const finished = isSeriesPuzzleFinished(run);
     const count = run.index + Number(finished);
     const complete = count === run.ids.length;
     const points = run.clean ? seriesPointsThrough(count) : 0;
-    const status = overview.createDiv({
-      cls: "chess-puzzle-series-status",
-      attr: { "data-clean": String(run.clean), "data-complete": String(complete) }
-    });
     const level = t2(tier === "easy" ? "easyTier" : tier === "medium" ? "mediumTier" : "hardTier");
-    status.createSpan({ cls: "chess-puzzle-position", text: `${t2("number")} ${run.index + 1} / ${run.ids.length} \xB7 ${level} \xB7 ${t2("rating")} ${puzzle.rating}` });
-    const message = complete ? t2(run.clean ? "seriesResult" : "practiceResult") : t2(run.clean ? "clean" : "training");
-    status.createSpan({ cls: "chess-puzzle-series-score", attr: { role: "status" }, text: complete ? `${message} +${points} / ${SERIES_POINTS}` : `${message} \xB7 ${t2("provisional")} ${points} / ${SERIES_POINTS}` });
-    const history = this.seriesState.history;
-    const score = overview.createDiv({ cls: "chess-series-history" });
-    score.createSpan({ text: `${t2("bank")} \xB7 ${history.length * SERIES_POINTS} \xB7 ${t2("wins")} \xB7 ${history.length}` });
-    if (history.length) {
-      const date = new Date(history[history.length - 1].completedAt);
-      score.createSpan({ cls: "chess-review-progress", text: `${t2("lastWin")} \xB7 ${date.toLocaleString(
-        import_obsidian6.moment.locale() === "ru" ? "ru-RU" : "en",
-        { dateStyle: "short", timeStyle: "short" }
-      )}` });
-    }
-    if (!complete)
-      overview.createSpan({ cls: "chess-puzzle-rules chess-review-progress", text: t2(run.clean ? "rules" : "forfeited") });
-    const feedback = play2.createDiv({ cls: "chess-review-reason", attr: { role: "status" } });
-    this.renderMoveLine(feedback, this.seriesPlayerMove, this.seriesLast, run.lastShown);
-    if (finished) {
-      feedback.createDiv({ text: t2(run.shown ? "shown" : "solved") });
-      this.renderThemes(feedback, puzzle);
-    } else {
-      feedback.createSpan({ cls: "chess-puzzle-turn", text: t2(this.playerColor === "w" ? "white" : "black") });
-      if (run.wrong)
-        feedback.createDiv({ text: `${run.wrong}. ${t2("otherMove")}` });
-      if (this.seriesHint)
-        feedback.createDiv({ text: `${t2("source")} ${this.seriesHint}.` });
+    heading.setText(`${t2("number")} ${run.index + 1}/${run.ids.length} \xB7 ${level}`);
+    if (details) {
+      const status = details.createDiv({
+        cls: "chess-puzzle-series-status",
+        attr: { "data-clean": String(run.clean), "data-complete": String(complete) }
+      });
+      status.createSpan({ text: `${t2("rating")} ${puzzle.rating}` });
+      status.createSpan({ cls: "chess-puzzle-series-score", text: `${t2(run.clean ? "clean" : "training")} \xB7 ${t2("provisional")} ${points} / ${SERIES_POINTS}` });
+      details.createSpan({ cls: "chess-puzzle-rules", text: t2(run.clean ? "rules" : "forfeited") });
+      const history = this.seriesState.history;
+      const score = details.createDiv({ cls: "chess-series-history" });
+      score.createSpan({ text: `${t2("bank")} \xB7 ${history.length * SERIES_POINTS} \xB7 ${t2("wins")} \xB7 ${history.length}` });
+      if (history.length) {
+        const date = new Date(history[history.length - 1].completedAt);
+        score.createSpan({ cls: "chess-review-progress", text: `${t2("lastWin")} \xB7 ${date.toLocaleString(
+          import_obsidian6.moment.locale() === "ru" ? "ru-RU" : "en",
+          { dateStyle: "short", timeStyle: "short" }
+        )}` });
+      }
+      this.renderMoveLine(details, this.seriesPlayerMove, this.seriesLast, run.lastShown);
+      if (finished)
+        this.renderThemes(details, puzzle);
     }
     if (this.confirmRestart && !complete) {
       const confirm2 = play2.createDiv({ cls: "chess-puzzle-restart" });
@@ -17024,8 +17036,18 @@ var PuzzleMode = class {
         this.confirmRestart = false;
         this.render();
       });
-      this.button(choices, "confirm-restart", "newSeries", () => this.seriesAction(run, { kind: "restart" }));
+      this.button(choices, "confirm-restart", "newSeries", () => {
+        this.detailsOpen = false;
+        this.seriesAction(run, { kind: "restart" });
+      });
       return;
+    }
+    const feedback = play2.createDiv({ cls: "chess-review-reason", attr: { role: "status" } });
+    if (complete) {
+      feedback.setText(run.clean ? `${t2("seriesResult")} +${points}` : t2("practiceResult"));
+    } else {
+      const message = finished ? t2(run.shown ? "shown" : "solved") : this.turnFeedback(run.wrong, this.seriesHint);
+      feedback.setText(run.clean ? message : `${message} \xB7 ${t2("noPoints")}`);
     }
     const actions = play2.createDiv({ cls: "chess-review-summary" });
     if (finished) {
@@ -17045,16 +17067,22 @@ var PuzzleMode = class {
       hint.disabled = !!this.seriesHint;
       if (run.clean)
         hint.setAttribute("title", t2("hintKeepsScore"));
-      this.button(actions, "reveal", run.clean ? "showWithoutScore" : "reveal", () => this.seriesAction(run, { kind: "reveal" }));
+      const reveal = this.button(actions, "reveal", run.clean ? "revealClean" : "reveal", () => this.seriesAction(run, { kind: "reveal" }));
+      if (run.clean)
+        reveal.setAttribute("title", t2("showWithoutScore"));
     }
     if (complete)
       this.button(actions, "new-series", "newSeries", () => this.seriesAction(run, { kind: "restart" }));
-    else {
-      this.button(actions, "restart", "restart", () => {
+    else if (details) {
+      this.button(details, "restart", "restart", () => {
         this.confirmRestart = true;
         this.render();
       });
     }
+  }
+  turnFeedback(wrong, hint) {
+    const instruction = hint ? `${t2("source")} ${hint}` : t2(wrong ? "otherMove" : this.playerColor === "w" ? "white" : "black");
+    return wrong ? `${wrong}? ${instruction}` : instruction;
   }
   renderMoveLine(feedback, player, last, shown) {
     if (player) {
@@ -17072,23 +17100,16 @@ var PuzzleMode = class {
   }
   renderPuzzle(feedback, actions) {
     const puzzle = this.puzzle;
-    this.renderMoveLine(feedback, this.lastPlayer, this.last, this.justShown);
     if (this.finished) {
-      feedback.createDiv({ text: t2(this.assisted ? "shown" : "solved") });
-      this.renderThemes(feedback, puzzle);
+      feedback.setText(t2(this.assisted ? "shown" : "solved"));
       if (this.assisted) {
-        feedback.createDiv({ text: t2("uncredited") });
         this.button(actions, "retry", "retry", () => {
           this.begin(puzzle);
           this.update();
         });
       }
     } else {
-      feedback.createSpan({ cls: "chess-puzzle-turn", text: t2(this.side === "w" ? "white" : "black") });
-      if (this.attempt)
-        feedback.createDiv({ text: `${this.attempt}. ${t2("otherMove")}` });
-      if (this.hint)
-        feedback.createDiv({ text: `${t2("source")} ${this.hint}.` });
+      feedback.setText(this.turnFeedback(this.attempt, this.hint));
       this.button(actions, "hint", "hint", () => {
         const line = puzzleContinuation(this.board, puzzle, this.step, this.lastPlayer?.lan);
         this.hint = line.length ? line[0].slice(0, 2) : null;
@@ -17103,7 +17124,8 @@ var PuzzleMode = class {
     }
     const available = this.eligible();
     if (!available.length) {
-      feedback.createDiv({ text: t2("complete") });
+      if (this.finished)
+        feedback.setText(t2("complete"));
       this.button(actions, "repeat", "repeat", () => this.repeat());
     } else if (available.some((other) => other.id !== puzzle.id)) {
       this.button(actions, "next", this.finished ? "next" : "skip", () => {

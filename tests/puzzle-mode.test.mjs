@@ -20,7 +20,14 @@ export default async function run() {
     const elements = [];
     const writes = [];
     const root = {
-      ownerDocument: { activeElement: null }, addClass() {}, setAttribute() {}, toggleClass() {}, contains: () => false,
+      ownerDocument: { activeElement: null }, dataset: {}, addClass() {}, toggleClass() {},
+      setAttribute(name, value) { (this.attr ??= {})[name] = value; },
+      contains(el) { return elements.includes(el); },
+      focus() { this.ownerDocument.activeElement = this; },
+      querySelector(selector) {
+        const keys = [...selector.matchAll(/data-puzzle-key="?([\w-]+)"?/g)].map(match => match[1]);
+        return elements.find(el => keys.includes(el.dataset.puzzleKey) && !el.disabled);
+      },
       empty() { elements.length = 0; },
       createEl(tag, options = {}) {
         const el = Object.assign(Object.create(root), options, { dataset: {}, tag, parentElement: this });
@@ -41,6 +48,7 @@ export default async function run() {
     const click = key => {
       const el = button(key);
       assert.ok(el && !el.disabled, `missing control ${key}`);
+      el.focus();
       el.click();
     };
     const choose = (key, value) => {
@@ -67,29 +75,41 @@ export default async function run() {
     panel.tryMove(board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
   }
 
-  s.check("the puzzle toolbar groups the mode and filters, keeps feedback beside actions, and replaces play controls during restart confirmation", () => {
+  s.check("the compact header shows one status and keeps controls, statistics and restart inside an accessible disclosure", () => {
     const ui = mount(undefined, [], store());
     ui.panel.open();
     const containingRow = (el, cls) => {
       while (el && el.cls !== cls) el = el.parentElement;
       return el;
     };
-    assert.ok(containingRow(ui.button("mode"), "chess-puzzle-toolbar"));
+    assert.equal(ui.button("mode"), undefined);
+    assert.equal(ui.button("restart"), undefined);
+    assert.doesNotMatch(ui.text(), /Всего баллов|Баллы серии|Рейтинг|Вы сыграли/);
+    assert.equal(ui.button("details").attr["aria-expanded"], "false");
     assert.ok(containingRow(ui.button("close"), "chess-puzzle-toolbar"));
-    assert.ok(containingRow(ui.byClass("chess-puzzle-series-score"), "chess-puzzle-overview"));
-    assert.ok(containingRow(ui.byClass("chess-series-history"), "chess-puzzle-overview"));
-    assert.ok(containingRow(ui.byClass("chess-puzzle-turn"), "chess-puzzle-play"));
+    assert.ok(containingRow(ui.byClass("chess-review-reason"), "chess-puzzle-play"));
     assert.ok(containingRow(ui.button("hint"), "chess-puzzle-play"));
     assert.equal((ui.text().match(/Ход (белых|чёрных)/g) ?? []).length, 1);
+    ui.click("details");
+    assert.equal(ui.button("details").attr["aria-expanded"], "true");
+    assert.equal(ui.root.ownerDocument.activeElement, ui.button("details"));
+    assert.ok(containingRow(ui.button("mode"), "chess-puzzle-details"));
+    assert.ok(containingRow(ui.byClass("chess-puzzle-series-score"), "chess-puzzle-details"));
+    assert.ok(containingRow(ui.byClass("chess-series-history"), "chess-puzzle-details"));
     ui.click("restart");
     assert.equal(ui.button("reveal"), undefined);
     assert.ok(containingRow(ui.button("keep-series"), "chess-puzzle-play"));
+    assert.equal(ui.root.ownerDocument.activeElement, ui.button("keep-series"));
     ui.click("keep-series");
     assert.ok(ui.button("reveal"));
+    assert.equal(ui.root.ownerDocument.activeElement, ui.button("restart"));
     ui.choose("mode", "free");
-    assert.ok(containingRow(ui.button("theme"), "chess-puzzle-toolbar"));
-    assert.ok(containingRow(ui.button("difficulty"), "chess-puzzle-toolbar"));
-    assert.ok(containingRow(ui.byClass("chess-review-progress"), "chess-puzzle-overview"));
+    assert.ok(containingRow(ui.button("theme"), "chess-puzzle-details"));
+    assert.ok(containingRow(ui.button("difficulty"), "chess-puzzle-details"));
+    assert.ok(containingRow(ui.byClass("chess-review-progress"), "chess-puzzle-details"));
+    ui.click("details");
+    assert.equal(ui.button("theme"), undefined);
+    assert.ok(ui.button("hint"));
     return true;
   });
 
@@ -97,13 +117,14 @@ export default async function run() {
     const shared = store();
     const ui = mount(undefined, [], shared);
     ui.panel.open();
-    assert.match(ui.text(), /Задача 1 \/ 12/);
+    assert.match(ui.text(), /Задача 1\/12/);
     assert.ok(!ui.button("next") && !ui.button("theme"));
     assert.match(ui.button("reveal").text, /без зачёта/);
     const first = shared.read().active;
     ui.click("hint");
     assert.ok(ui.panel.hintSquare);
     assert.equal(shared.read().active, first, "source-only hints keep the series eligible");
+    ui.click("details");
     for (let i = 0; i < 12; i++) {
       assert.equal(shared.read().active.index, i);
       assert.match(ui.text(), i < 5 ? /Лёгкая/ : i < 9 ? /Средняя/ : /Сложная/);
@@ -147,7 +168,10 @@ export default async function run() {
     assert.equal(shared.read().active.wrong, wrong.san);
     playSolution(second.panel, current);
     assert.deepEqual(shared.read().active.played, []);
-    assert.match(second.text(), /Тренировочная серия/);
+    assert.match(second.text(), /Без баллов/);
+    assert.equal(first.byClass("chess-review-reason").text, `${wrong.san}? Ход с ${source} · Без баллов`);
+    assert.doesNotMatch(first.text(), /Попробуйте другой ход|Ход (белых|чёрных)|Тренировочная серия/);
+    first.click("details");
     first.click("restart");
     first.click("keep-series");
     assert.deepEqual(shared.read().active.ids, ids);
@@ -159,7 +183,8 @@ export default async function run() {
     const restored = mount(undefined, [], saved);
     restored.panel.open();
     assert.equal(restored.panel.position.fen(), first.panel.position.fen());
-    assert.match(restored.text(), /Тренировочная серия/);
+    assert.match(restored.text(), /Без баллов/);
+    restored.click("details");
     restored.choose("mode", "free");
     assert.ok(restored.button("theme"));
     restored.choose("mode", "series");
@@ -189,11 +214,14 @@ export default async function run() {
     assert.equal(shared.read().active, shown);
     assert.equal(two.panel.position.fen(), one.panel.position.fen());
     while (!isSeriesPuzzleFinished(shared.read().active)) one.click("reveal");
+    one.click("details");
     one.click("restart");
     one.click("confirm-restart");
     assert.ok(shared.read().active.ids.every(id => !previous.ids.includes(id)));
     two.panel.refreshProgress();
     assert.equal(two.panel.position.fen(), one.panel.position.fen());
+    assert.doesNotMatch(two.text(), /Без баллов/);
+    two.click("details");
     assert.match(two.text(), /Без ошибок/);
     return true;
   });
@@ -219,6 +247,7 @@ export default async function run() {
     play("Nf3");
     assert.equal(panel.canAttempt, false);
     assert.deepEqual(writes, ["line"]);
+    click("details");
     assert.match(text(), /Решено · 1 \/ 2/);
     assert.match(text(), /Вилка/);
     click("next");
@@ -260,6 +289,7 @@ export default async function run() {
     assert.equal(panel.lastMove.san, "Qh6#");
     solved.push("line"); // another leaf just solved the last matching puzzle
     panel.refreshProgress();
+    click("details");
     assert.match(text(), /Решено · 2 \/ 2/);
     click("repeat");
     assert.equal(panel.position.fen(), initial);
@@ -284,6 +314,7 @@ export default async function run() {
     empty.click("reset-filters");
     const fork = PUZZLES.find(p => p.themes.includes("fork"));
     assert.ok(fork);
+    empty.click("details");
     empty.choose("theme", "fork");
     empty.choose("difficulty", fork.rating < 1200 ? "easy" : fork.rating < 1600 ? "medium" : "hard");
     const matches = PUZZLES.filter(p => p.fen === empty.panel.position.fen());
@@ -328,6 +359,7 @@ export default async function run() {
     ui.panel.tryMove(wrong);
     assert.deepEqual(ui.failed, [realPuzzle.id]);
     assert.equal(ui.panel.consumeTransition()?.wrong, true);
+    ui.click("details");
     ui.choose("theme", "mistakes");
     assert.equal(ui.panel.position.fen(), realPuzzle.fen);
     while (ui.panel.canAttempt) {
