@@ -1,4 +1,6 @@
 import { Chess, type Move, type PieceSymbol, type Square } from "chess.js";
+import { ensureWorkerUrl, releaseWorkerUrl } from "./engine-worker-url";
+import type { MoveQuality } from "./engine-analysis";
 import { clampDifficulty, DIFFICULTY_PROFILES } from "./types";
 import type {
   AppliedResult, Difficulty, GameOutcome, MoveRequest, PlayerColor, RecordedResult,
@@ -6,32 +8,21 @@ import type {
 } from "./types";
 
 export type { GameOutcome };
-
-/** Bundled at build time: the search worker as source (see esbuild.config.mjs). */
-declare const ENGINE_WORKER_SOURCE: string;
-
-let workerUrl: string | null = null;
-function ensureWorkerUrl(): string {
-  if (!workerUrl) {
-    const blob = new Blob([ENGINE_WORKER_SOURCE], { type: "text/javascript" });
-    workerUrl = URL.createObjectURL(blob);
-  }
-  return workerUrl;
-}
-
-function releaseWorkerUrl(): void {
-  if (!workerUrl) return;
-  URL.revokeObjectURL(workerUrl);
-  workerUrl = null;
+export interface CoachRetryOffer {
+  move: Move;
+  quality: "mistake" | "blunder";
 }
 
 let nextRequestId = 1;
 
-export type Listener = () => void;
+/** Newly committed moves to animate accompany their board update. */
+export type Listener = (moveToAnimate?: Move) => void;
 export const DEFAULT_CLOCK_MINUTES = 10;
 /** Undoing a loss on time hands back this much, so the position is playable
  *  again instead of expiring the instant it is restored. */
 const UNDO_AFTER_TIMEOUT_MS = 30 * 1000;
+// A failed or suspended renderer must not strand an otherwise playable game.
+const PRESENTATION_DEADLINE_MS = 2500;
 
 /** Marks a game whose result must not move the difficulty: it was already over
  *  when this save was written, so there is nothing to apply and nothing to take
@@ -82,6 +73,11 @@ export class GameController {
   private listeners = new Set<Listener>();
   private activeWorker: Worker | null = null;
   private cancelActiveRequest: (() => void) | null = null;
+  private hasReplyPresentation = false;
+  private finishBotPresentation: (() => void) | null = null;
+  private finishCoachDecision: (() => void) | null = null;
+  private retryOffer: CoachRetryOffer | null = null;
+  private keptCoachMove: Move | null = null;
   private searchGeneration = 0;
   /** Several Obsidian leaves can show the shared controller at once. The clock
    *  pauses only when the last of those boards closes. */
@@ -96,8 +92,97 @@ export class GameController {
     return () => this.listeners.delete(fn);
   }
 
-  private notify(): void {
-    for (const fn of this.listeners) fn();
+  private notify(moveToAnimate?: Move): void {
+    for (const fn of this.listeners) fn(moveToAnimate);
+  }
+
+  get pendingBotPresentation(): boolean {
+    return this.finishBotPresentation !== null && this.finishCoachDecision === null;
+  }
+
+  get pendingCoachRetry(): CoachRetryOffer | null {
+    return this.retryOffer;
+  }
+
+  /** A pending decision still belongs to this exact un-replied human ply. */
+  retryCoachMove(): boolean {
+    const move = this.retryOffer?.move;
+    if (!move || move !== this.lastMove || move.after !== this.chess.fen() ||
+        this.isGameOver || this.chess.turn() === this.humanColor) return false;
+    // Bot to play: undoHumanTurn pops only the last human ply and returns
+    // its increment. abortBotSearch also invalidates any ready worker reply.
+    return this.undoHumanTurn();
+  }
+
+  keepCoachMove(): boolean {
+    if (!this.retryOffer) return false;
+    // A failed bot search may be retried from the same move.
+    this.keptCoachMove = this.retryOffer.move;
+    this.finishBotPresentation?.();
+    this.disableCoachRetry();
+    return true;
+  }
+
+  /** Switching off the coach returns to the game's ordinary reading pace. */
+  disableCoachRetry(): void {
+    if (!this.finishCoachDecision) return;
+    this.finishCoachDecision();
+    this.notify();
+  }
+
+  private waitForCoachDecision(move: Move, grade: Promise<MoveQuality | undefined>): Promise<void> {
+    return new Promise<void>(resolve => {
+      const finish = () => {
+        this.finishCoachDecision = null;
+        this.retryOffer = null;
+        resolve();
+      };
+      this.finishCoachDecision = finish;
+      void grade.then(quality => {
+        if (this.finishCoachDecision !== finish) return;
+        if ((quality === "mistake" || quality === "blunder") &&
+            this.lastMove === move && this.chess.fen() === move.after && !this.isGameOver) {
+          this.retryOffer = { move, quality };
+          this.notify();
+        } else this.disableCoachRetry();
+      });
+    });
+  }
+
+  /** Any open pane may advance the shared reply. Search can still be running. */
+  releaseBotPresentation(): void {
+    if (!this.pendingBotPresentation) return;
+    this.finishBotPresentation?.();
+    this.notify();
+  }
+
+  private waitForPresentation(presented: Promise<void> | undefined, readTime: number | "manual" | undefined): Promise<void> {
+    return new Promise<void>(resolve => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let reading = false;
+      const finish = () => {
+        clearTimeout(timer);
+        this.finishBotPresentation = null;
+        resolve();
+      };
+      this.finishBotPresentation = finish;
+      const advance = () => {
+        if (this.finishBotPresentation !== finish) return;
+        finish();
+        // The coach can still be waiting for a decision after this timer ends.
+        if (!this.finishCoachDecision) this.notify();
+      };
+      const startReading = () => {
+        if (this.finishBotPresentation !== finish || reading) return;
+        reading = true;
+        clearTimeout(timer);
+        if (readTime === "manual") return;
+        if (readTime && readTime > 0) timer = setTimeout(advance, readTime);
+        else advance();
+      };
+      if (presented && readTime !== undefined) timer = setTimeout(startReading, PRESENTATION_DEADLINE_MS);
+      void (presented ?? Promise.resolve()).then(startReading);
+    });
   }
 
   /** Invalidates the pending engine response and lets its awaiting promise finish. */
@@ -107,6 +192,9 @@ export class GameController {
     this.activeWorker = null;
     const cancel = this.cancelActiveRequest;
     this.cancelActiveRequest = null;
+    this.hasReplyPresentation = false;
+    this.finishBotPresentation?.();
+    this.finishCoachDecision?.();
     cancel?.();
     this.thinking = false;
   }
@@ -271,7 +359,8 @@ export class GameController {
   positionAtPly(ply: number): { chess: Chess; lastMove: Move | null } {
     const history = this.chess.history();
     const end = Math.min(history.length, Math.max(0, Math.trunc(ply)));
-    const replay = new Chess();
+    // chess.js retains a custom starting position in the PGN FEN header.
+    const replay = new Chess(this.chess.getHeaders().FEN);
     let lastMove: Move | null = null;
     for (let i = 0; i < end; i++) lastMove = replay.move(history[i]);
     return { chess: replay, lastMove };
@@ -305,7 +394,7 @@ export class GameController {
     return true;
   }
 
-  applyHumanMove(from: Square, to: Square, promotion?: PieceSymbol): Move | null {
+  applyHumanMove(from: Square, to: Square, promotion?: PieceSymbol, animate = false): Move | null {
     if (!this.isHumanTurn) return null;
     if (this.remainingHumanTimeMs <= 0) {
       this.expireHumanClock();
@@ -326,7 +415,7 @@ export class GameController {
     // Fischer increment, credited once the move is on the board — the order a
     // real clock does it in.
     if (this.clockEnabled && this.incrementMs > 0) this.humanTimeMs += this.incrementMs;
-    this.notify();
+    this.notify(animate ? move : undefined);
     return move;
   }
 
@@ -363,83 +452,87 @@ export class GameController {
     return true;
   }
 
-  async requestBotMove(): Promise<Move | null> {
+  async requestBotMove(presentAfter?: Promise<void>, readTime?: number | "manual",
+    retryGrade?: Promise<MoveQuality | undefined>): Promise<Move | null> {
+    // The view controls how long it presents the move and its grade. A failed
+    // animation or grade must not prevent the opponent from eventually moving.
+    const presentationReady = presentAfter?.catch(() => {});
+    const grade = retryGrade?.catch(() => undefined);
     if (this.isGameOver || this.thinking || this.chess.turn() === this.humanColor) return null;
     const profile = DIFFICULTY_PROFILES[this.gameDifficulty];
     if (!profile) return null;
     const requestedFen = this.chess.fen();
     const generation = ++this.searchGeneration;
+    const cancelled = new Promise<null>(resolve => {
+      this.cancelActiveRequest = () => resolve(null);
+    });
+    const paced = !!presentAfter || readTime !== undefined;
+    const gate = paced ? this.waitForPresentation(presentationReady, readTime) : null;
+    const move = this.lastMove;
+    const coachDecision = grade && move !== this.keptCoachMove && move?.color === this.humanColor && move.after === requestedFen
+      ? this.waitForCoachDecision(move, grade) : null;
+    this.hasReplyPresentation = paced || !!coachDecision;
     this.thinking = true;
     this.engineError = null;
     this.notify();
-
-    // Worker construction itself can fail (no Worker, blocked blob: URL). It
-    // used to sit outside the try, so the rejection escaped into an unhandled
-    // promise and the board stayed on "thinking" forever with nothing shown.
-    let worker: Worker;
+    if (generation !== this.searchGeneration) return null;
+    let botMove: Move | undefined;
     try {
-      worker = new Worker(ensureWorkerUrl());
-    } catch (e) {
-      this.thinking = false;
-      this.engineError = e instanceof Error ? e.message : String(e);
-      this.notify();
-      return null;
-    }
-    this.activeWorker = worker;
-    const id = nextRequestId++;
-    try {
-      const response = await new Promise<WorkerResponse | null>((resolve, reject) => {
-        let settled = false;
-        const finish = (value: WorkerResponse | null) => {
-          if (settled) return;
-          settled = true;
-          resolve(value);
-        };
-        this.cancelActiveRequest = () => finish(null);
-        worker.onmessage = (e: MessageEvent<WorkerResponse>) => finish(e.data);
-        worker.onerror = (e) => {
-          if (settled) return;
-          settled = true;
-          reject(new Error(e.message || "engine worker failed"));
-        };
+      const worker = new Worker(ensureWorkerUrl());
+      this.activeWorker = worker;
+      const id = nextRequestId++;
+      const search = new Promise<WorkerResponse>((resolve, reject) => {
+        worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => resolve(data);
+        worker.onerror = event => reject(new Error(event.message || "engine worker failed"));
         const request: MoveRequest = {
           id,
-          fen: this.chess.fen(),
+          fen: requestedFen,
           sanHistory: this.chess.history(),
           profile
         };
         worker.postMessage(request);
       });
-      if (!response || generation !== this.searchGeneration) return null;
-      if (response.id !== id || this.chess.fen() !== requestedFen) return null;
+      const response = await Promise.race([search, cancelled]).finally(() => {
+        if (this.activeWorker === worker) {
+          worker.terminate();
+          this.activeWorker = null;
+        }
+      });
+      if (!response || response.id !== id || generation !== this.searchGeneration) return null;
       if (!response.ok) throw new Error(response.error);
+      if (gate) await gate;
+      if (coachDecision) await coachDecision;
+      if (generation !== this.searchGeneration || this.chess.fen() !== requestedFen) return null;
       if (this.isGameOver || this.chess.turn() === this.humanColor) return null;
       try {
-        const move = this.chess.move({ from: response.from, to: response.to, promotion: response.promotion });
+        botMove = this.chess.move({ from: response.from, to: response.to, promotion: response.promotion });
         this.lastMoveFromBook = response.fromBook === true;
         // A book move carries no search behind it, so there is no score to show.
         this.lastEval = this.lastMoveFromBook
           ? null
           : { cp: response.evalCp, depth: response.depthReached };
-        this.lastMove = move;
-        return move;
+        this.lastMove = botMove;
+        return botMove;
       } catch {
         return null;
       }
     } catch (e) {
-      // A worker failure must not become an unhandled rejection in the view.
+      // The bot and the coach are independent workers. If search fails, a
+      // valid coach offer can still take back this move before retrying search.
+      if (generation === this.searchGeneration && coachDecision) await coachDecision;
       if (generation === this.searchGeneration) {
         this.engineError = e instanceof Error ? e.message : String(e);
       }
       return null;
     } finally {
-      worker.terminate();
-      if (this.activeWorker === worker) this.activeWorker = null;
       if (generation === this.searchGeneration) {
         this.cancelActiveRequest = null;
+        this.hasReplyPresentation = false;
+        this.finishBotPresentation?.();
+        this.finishCoachDecision?.();
         this.thinking = false;
         if (!this.isGameOver && this.chess.turn() === this.humanColor) this.resumeHumanClock();
-        this.notify();
+        this.notify(botMove);
       }
     }
   }
@@ -453,9 +546,10 @@ export class GameController {
     return true;
   }
 
-  /** Starts the human clock if it is genuinely their turn to think. */
+  /** A bot reply can arrive after the last board closes. Charge thinking time
+   *  only when a board is open and it is the player's turn. */
   resumeHumanClock(): void {
-    if (!this.clockEnabled || this.humanClockStartedAt !== null) return;
+    if (this.openBoardCount === 0 || !this.clockEnabled || this.humanClockStartedAt !== null) return;
     if (this.isGameOver || this.thinking || !this.clockStarted) return;
     if (this.chess.turn() !== this.humanColor) return;
     this.humanClockStartedAt = Date.now();
@@ -473,10 +567,16 @@ export class GameController {
     if (this.openBoardCount === 1) this.resumeHumanClock();
   }
 
-  /** A board leaf closed. Other leaves keep the shared clock running. */
-  closeBoard(): void {
+  /** A board closed or switched to puzzles. Other game boards keep playing. */
+  closeBoard(pauseBot = false): void {
     if (this.openBoardCount === 0) return;
     this.openBoardCount--;
-    if (this.openBoardCount === 0) this.pauseHumanClock();
+    if (this.openBoardCount === 0) {
+      // A graded reply belongs to the visible board. Reopening the board can
+      // request a fresh move from the saved position even if the old view's
+      // presentation promise will never finish.
+      if (this.hasReplyPresentation || (pauseBot && this.thinking)) this.abortBotSearch();
+      this.pauseHumanClock();
+    }
   }
 }

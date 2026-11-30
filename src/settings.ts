@@ -4,7 +4,7 @@ import { confirm } from "./confirm";
 import { describeDifficulty, describeRecord, t } from "./i18n";
 import type { I18nKey } from "./i18n";
 import {
-  clampAdaptiveThreshold, clampDifficulty, MAX_ADAPTIVE_THRESHOLD, MIN_ADAPTIVE_THRESHOLD
+  clampAdaptiveThreshold, clampDifficulty, MAX_ADAPTIVE_THRESHOLD, MIN_ADAPTIVE_THRESHOLD, parseReplyDelay
 } from "./types";
 import type { Difficulty, LevelRecord } from "./types";
 
@@ -118,6 +118,22 @@ export class ChessSettingTab extends PluginSettingTab {
         .setValue(String(this.plugin.settings.incrementSeconds))
         .onChange(async (value) => {
           this.plugin.settings.incrementSeconds = Number(value);
+          await this.plugin.saveSettings();
+        }));
+
+    new Setting(containerEl)
+      .setName(t("setReplyDelay"))
+      .setDesc(t("setReplyDelayDesc"))
+      .addDropdown(dropdown => dropdown
+        .addOption("0", t("replyImmediate"))
+        .addOption("1", t("replySeconds", { seconds: 1 }))
+        .addOption("1.5", t("replyOneAndHalf"))
+        .addOption("3", t("replySeconds", { seconds: 3 }))
+        .addOption("5", t("replySeconds", { seconds: 5 }))
+        .addOption("manual", t("replyManual"))
+        .setValue(String(this.plugin.settings.replyDelaySeconds))
+        .onChange(async value => {
+          this.plugin.settings.replyDelaySeconds = parseReplyDelay(value);
           await this.plugin.saveSettings();
         }));
 

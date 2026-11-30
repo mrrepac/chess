@@ -2,7 +2,7 @@ import type { Color, PieceSymbol } from "chess.js";
 import { PIECE_IMAGES } from "./piece-assets";
 
 /**
- * Creates one of the original white/black Papercut SVG pieces. `doc` is the
+ * Creates an image from the bundled wooden piece set. `doc` is the
  * view's own document, so pieces still render in a popped-out window.
  *
  * `createElement`, not Obsidian's `createEl`, and not because nobody thought of

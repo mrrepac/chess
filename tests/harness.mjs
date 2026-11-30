@@ -39,20 +39,23 @@ export function load(source, { modules = {}, globals = {} } = {}) {
   return module.exports;
 }
 
+async function evaluateCheck(label, condition, note) {
+  try {
+    const value = typeof condition === "function" ? condition() : condition;
+    return { label, pass: Boolean(await value), note };
+  } catch (e) {
+    return { label, pass: false, note: `threw: ${e?.message ?? e}` };
+  }
+}
+
 export function suite(name) {
-  const results = [];
+  const checks = [];
   return {
     check(label, condition, note = "") {
-      let pass = false;
-      let thrown = "";
-      try {
-        pass = typeof condition === "function" ? !!condition() : !!condition;
-      } catch (e) {
-        thrown = `threw: ${e?.message ?? e}`;
-      }
-      results.push({ label, pass, note: thrown || note });
+      checks.push(evaluateCheck(label, condition, note));
     },
-    report() {
+    async report() {
+      const results = await Promise.all(checks);
       console.log(`\n${name}`);
       for (const r of results) {
         console.log(`  ${r.pass ? "PASS" : "FAIL"}  ${r.label}${r.note ? `  — ${r.note}` : ""}`);

@@ -1,13 +1,12 @@
 {
   "name": "chess",
-  "version": "1.0.2",
-  "description": "Obsidian plugin: play chess against a bot with adjustable 1-10 difficulty.",
+  "version": "1.7.1",
+  "description": "Play chess in Obsidian with a local bot, a coach and move-by-move game review.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && npm test && node esbuild.config.mjs production",
-    "test": "node tests/run.mjs",
-    "vendor": "node vendor-pieces.mjs"
+    "test": "node tests/run.mjs"
   },
   "keywords": [
     "obsidian-plugin",

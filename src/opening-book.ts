@@ -139,15 +139,15 @@ export function brokenBookLines(): string[] {
   return brokenLines;
 }
 
-/**
- * A book move for this position, chosen at random among the ones theory gives,
- * or null once the game has left the book. Picking at random is the point as
- * much as the theory is: it is what stops the top levels replaying one game.
- */
-export function bookMove(chess: Chess, rng: () => number = Math.random): SearchMove | null {
+/** Every recorded continuation of this exact opening position. */
+export function bookMoves(chess: Chess): readonly SearchMove[] {
   const ply = (chess.moveNumber() - 1) * 2 + (chess.turn() === "w" ? 0 : 1);
-  if (ply >= MAX_BOOK_PLY) return null;
-  const moves = openingBook().get(positionKey(chess.fen()));
-  if (!moves || moves.length === 0) return null;
-  return moves[Math.floor(rng() * moves.length)];
+  if (ply >= MAX_BOOK_PLY) return [];
+  return openingBook().get(positionKey(chess.fen())) ?? [];
+}
+
+/** Vary the bot's openings without changing the repertoire used for review. */
+export function bookMove(chess: Chess, rng: () => number = Math.random): SearchMove | null {
+  const moves = bookMoves(chess);
+  return moves.length ? moves[Math.floor(rng() * moves.length)] : null;
 }

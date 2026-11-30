@@ -5,8 +5,8 @@ import { asEngineBoard, toAlgebraic } from "./engine-board";
 import type { EngineBoard, InternalMove } from "./engine-board";
 import type { DifficultyProfile } from "./types";
 
-const MATE_SCORE = 100000;
-const PIECE_VALUE: Record<string, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+export const MATE_SCORE = 100000;
+export const PIECE_VALUE: Record<PieceSymbol, number> = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
 
 /** Quiescence can only extend this far past the root before it must stand pat. */
 const MAX_QUIESCENCE_PLY = 40;
@@ -18,6 +18,7 @@ class SearchTimeout extends Error {}
 interface ScoredMove {
   move: InternalMove;
   score: number;
+  continuation?: InternalMove[];
 }
 
 /*
@@ -67,6 +68,9 @@ interface SearchContext {
   deadline: number;
   nodes: number;
   quiescence: boolean;
+  nodeLimit: number;
+  maxQuiescencePly: number;
+  analyzing: boolean;
   /** Position hash -> how many times it has occurred, game history included. */
   repetitions: Map<bigint, number>;
 }
@@ -93,7 +97,8 @@ function orderMoves(moves: InternalMove[], hashFrom = -1, hashTo = -1): Internal
 }
 
 function checkDeadline(ctx: SearchContext): void {
-  if ((++ctx.nodes & DEADLINE_POLL_MASK) === 0 && Date.now() > ctx.deadline) throw new SearchTimeout();
+  if (++ctx.nodes > ctx.nodeLimit ||
+      ((ctx.nodes & DEADLINE_POLL_MASK) === 0 && Date.now() > ctx.deadline)) throw new SearchTimeout();
 }
 
 /**
@@ -125,14 +130,15 @@ function unmakeMove(ctx: SearchContext): void {
 /** Capture-only extension at the leaf, so the bot sees past its own captures
  *  instead of walking a piece into an obvious recapture. Fail-soft: it returns
  *  the best score it actually saw, never a bare window bound. */
-function quiescence(ctx: SearchContext, alpha: number, beta: number, color: 1 | -1, ply: number): number {
+function quiescence(ctx: SearchContext, alpha: number, beta: number, color: 1 | -1, ply: number, pv?: InternalMove[]): number {
   checkDeadline(ctx);
-  if (isDrawByRule(ctx)) return 0;
+  if (isDrawByRule(ctx)) return ctx.board.isCheckmate() ? -MATE_SCORE + ply : 0;
+  if (ctx.analyzing && ctx.board.isInsufficientMaterial()) return 0;
 
   const inCheck = ctx.board.isCheck();
   const moves = ctx.board._moves({ legal: true });
   if (moves.length === 0) return inCheck ? -MATE_SCORE + ply : 0;
-  if (ply >= MAX_QUIESCENCE_PLY) return color * evaluate(ctx.board);
+  if (ply >= ctx.maxQuiescencePly) return color * evaluate(ctx.board);
 
   // Stand-pat is illegal while in check. Search every legal evasion, including
   // quiet king moves and blocks, before returning to capture-only extensions.
@@ -153,15 +159,19 @@ function quiescence(ctx: SearchContext, alpha: number, beta: number, color: 1 | 
   for (const move of candidates) {
     makeMove(ctx, move);
     let score: number;
+    const tail: InternalMove[] | undefined = pv && ply < 2 ? [] : undefined;
     try {
-      score = -quiescence(ctx, -beta, -alpha, (-color) as 1 | -1, ply + 1);
+      score = -quiescence(ctx, -beta, -alpha, (-color) as 1 | -1, ply + 1, tail);
     } finally {
       // A timeout thrown mid-recursion must not leave this move applied — every
       // frame's finally runs during unwind, so the board always ends up back
       // where the caller left it, timeout or not.
       unmakeMove(ctx);
     }
-    if (score > best) best = score;
+    if (score > best) {
+      best = score;
+      if (pv) pv.splice(0, pv.length, move, ...(tail ?? []));
+    }
     if (score > alpha) alpha = score;
     if (alpha >= beta) break;
   }
@@ -169,10 +179,11 @@ function quiescence(ctx: SearchContext, alpha: number, beta: number, color: 1 | 
 }
 
 function negamax(
-  ctx: SearchContext, depth: number, alpha: number, beta: number, color: 1 | -1, ply: number
+  ctx: SearchContext, depth: number, alpha: number, beta: number, color: 1 | -1, ply: number, pv?: InternalMove[]
 ): number {
   checkDeadline(ctx);
-  if (isDrawByRule(ctx)) return 0;
+  if (isDrawByRule(ctx)) return ctx.board.isCheckmate() ? -MATE_SCORE + ply : 0;
+  if (ctx.analyzing && depth > 0 && ctx.board.isInsufficientMaterial()) return 0;
 
   const hash = ctx.board._hash;
   const slot = ttIndex(hash);
@@ -182,7 +193,7 @@ function negamax(
   if (ttKeys[slot] === hash && ttGenerations[slot] === ttGeneration) {
     hashFrom = ttFrom[slot];
     hashTo = ttTo[slot];
-    if (ttDepths[slot] >= depth) {
+    if (!pv && ttDepths[slot] >= depth) {
       const stored = scoreFromTT(ttScores[slot], ply);
       const flag = ttFlags[slot];
       if (flag === TT_EXACT) return stored;
@@ -196,28 +207,30 @@ function negamax(
   // legal move list itself, and this node has no other use for one. Doing it
   // the other way round paid for every leaf's move generation twice, which
   // measured 7-45% of the whole search depending on the position.
-  if (depth === 0 && ctx.quiescence) return quiescence(ctx, alpha, beta, color, ply);
+  if (depth === 0 && ctx.quiescence) return quiescence(ctx, alpha, beta, color, ply, pv);
 
   const moves = orderMoves(ctx.board._moves({ legal: true }), hashFrom, hashTo);
   if (moves.length === 0) {
     if (ctx.board.isCheck()) return -MATE_SCORE + ply;
     return 0; // stalemate
   }
-  if (depth === 0) return color * evaluate(ctx.board);
+  if (depth === 0) return ctx.analyzing && ctx.board.isInsufficientMaterial() ? 0 : color * evaluate(ctx.board);
 
   let best = -Infinity;
   let bestMove = moves[0];
   for (const move of moves) {
     makeMove(ctx, move);
     let score: number;
+    const tail: InternalMove[] | undefined = pv && ply < 2 ? [] : undefined;
     try {
-      score = -negamax(ctx, depth - 1, -beta, -alpha, (-color) as 1 | -1, ply + 1);
+      score = -negamax(ctx, depth - 1, -beta, -alpha, (-color) as 1 | -1, ply + 1, tail);
     } finally {
       unmakeMove(ctx);
     }
     if (score > best) {
       best = score;
       bestMove = move;
+      if (pv) pv.splice(0, pv.length, move, ...(tail ?? []));
     }
     if (score > alpha) alpha = score;
     if (alpha >= beta) break;
@@ -312,7 +325,61 @@ export function rankRootMoves(chess: Chess, profile: DifficultyProfile): { move:
   return ranked.map(({ move, score }) => ({ move: describeMove(move), score: color * score }));
 }
 
-function searchRoot(chess: Chess, profile: DifficultyProfile): {
+/** The review searches every alternative with a full window and no random or
+ * book moves. A fixed node budget keeps the result reproducible across devices.
+ * Only complete iterations are used, including their original continuations. */
+export function analyzeRoot(chess: Chess) {
+  const profile: DifficultyProfile = {
+    depth: 3, quiescence: true, timeBudgetMs: Infinity, openingBook: false,
+    topN: 1, blunderChance: 0, blunderPoolFraction: 0
+  };
+  let result = searchRoot(chess, profile, 6500);
+  if (result.depthReached === 0) {
+    // A position with an unusually large capture tree still gets an exact
+    // two-ply comparison and a legal reply for each candidate.
+    result = searchRoot(chess, { ...profile, depth: 2, quiescence: false }, Infinity);
+  }
+  return {
+    depth: result.depthReached,
+    lines: result.ranked.map(({ move, score, continuation }) => ({
+      moves: [move, ...(continuation ?? [])].map(describeMove), score
+    }))
+  };
+}
+
+/** A two-ply result cannot see a quiet mating finish at ply three. Check
+ * each legal defence explicitly; only complete proofs replace a root score. */
+function mateInTwo(ctx: SearchContext, first: InternalMove): InternalMove[] | undefined {
+  makeMove(ctx, first);
+  try {
+    if (isDrawByRule(ctx) || ctx.board.isInsufficientMaterial()) return;
+    let line: InternalMove[] | undefined;
+    for (const reply of orderMoves(ctx.board._moves({ legal: true }))) {
+      makeMove(ctx, reply);
+      try {
+        if (isDrawByRule(ctx) || ctx.board.isInsufficientMaterial()) return;
+        const mate = ctx.board._moves({ legal: true }).find(move => {
+          checkDeadline(ctx);
+          ctx.board._makeMove(move);
+          try {
+            return ctx.board.isCheckmate();
+          } finally {
+            ctx.board._undoMove();
+          }
+        });
+        if (!mate) return;
+        if (!line) line = [reply, mate];
+      } finally {
+        unmakeMove(ctx);
+      }
+    }
+    return line;
+  } finally {
+    unmakeMove(ctx);
+  }
+}
+
+function searchRoot(chess: Chess, profile: DifficultyProfile, analysisNodeLimit?: number): {
   ranked: ScoredMove[];
   depthReached: number;
   color: 1 | -1;
@@ -333,6 +400,9 @@ function searchRoot(chess: Chess, profile: DifficultyProfile): {
     deadline: Date.now() + profile.timeBudgetMs,
     nodes: 0,
     quiescence: profile.quiescence,
+    nodeLimit: analysisNodeLimit ?? Infinity,
+    maxQuiescencePly: analysisNodeLimit !== undefined ? 7 : MAX_QUIESCENCE_PLY,
+    analyzing: analysisNodeLimit !== undefined,
     repetitions
   };
   const color: 1 | -1 = board.turn() === "w" ? 1 : -1;
@@ -346,7 +416,7 @@ function searchRoot(chess: Chess, profile: DifficultyProfile): {
    * Levels that always play the best move keep the narrow window and the depth
    * it buys.
    */
-  const needsExactRanking = profile.topN > 1 || profile.blunderChance > 0;
+  const needsExactRanking = ctx.analyzing || profile.topN > 1 || profile.blunderChance > 0;
 
   let ranked: ScoredMove[] = rootMoves.map(move => ({ move, score: 0 }));
   let depthReached = 0;
@@ -359,13 +429,14 @@ function searchRoot(chess: Chess, profile: DifficultyProfile): {
       for (const move of ordered) {
         makeMove(ctx, move);
         let score: number;
+        const continuation: InternalMove[] | undefined = ctx.analyzing ? [] : undefined;
         try {
           const childBeta = needsExactRanking ? Infinity : -rootAlpha;
-          score = -negamax(ctx, depth - 1, -Infinity, childBeta, (-color) as 1 | -1, 1);
+          score = -negamax(ctx, depth - 1, -Infinity, childBeta, (-color) as 1 | -1, 1, continuation);
         } finally {
           unmakeMove(ctx);
         }
-        scored.push({ move, score });
+        scored.push({ move, score, continuation });
         if (!needsExactRanking && score > rootAlpha) rootAlpha = score;
       }
     } catch (e) {
@@ -376,6 +447,22 @@ function searchRoot(chess: Chess, profile: DifficultyProfile): {
     depthReached = depth;
   }
 
+  if (ctx.analyzing && depthReached > 0 && depthReached < 3) {
+    ctx.nodes = 0;
+    ctx.nodeLimit = 10000;
+    try {
+      for (const entry of ranked) {
+        if (entry.score >= MATE_SCORE - 3) continue;
+        const continuation = mateInTwo(ctx, entry.move);
+        if (continuation) {
+          entry.score = MATE_SCORE - 3;
+          entry.continuation = continuation;
+        }
+      }
+    } catch (error) {
+      if (!(error instanceof SearchTimeout)) throw error;
+    }
+  }
   ranked.sort((a, b) => b.score - a.score);
   return { ranked, depthReached, color };
 }

@@ -3,6 +3,8 @@
 // import anything from the plugin itself — only obsidian-free modules.
 import { Chess } from "chess.js";
 import { findMove } from "./search";
+import { analyzePosition } from "./engine-analysis";
+import type { AnalysisRequest, AnalysisResponse } from "./engine-analysis";
 import type { MoveRequest, WorkerResponse } from "./types";
 
 /**
@@ -10,10 +12,10 @@ import type { MoveRequest, WorkerResponse } from "./types";
  * recognise repetitions. The FEN is the fallback: it always yields a playable
  * position, just one that cannot see a repetition coming.
  */
-function buildPosition(fen: string, sanHistory: string[]): Chess {
+function buildPosition(fen: string, sanHistory?: string[], startFen?: string): Chess {
   if (Array.isArray(sanHistory) && sanHistory.length > 0) {
     try {
-      const replay = new Chess();
+      const replay = new Chess(startFen);
       for (const san of sanHistory) replay.move(san);
       if (replay.fen() === fen) return replay;
     } catch {
@@ -23,11 +25,17 @@ function buildPosition(fen: string, sanHistory: string[]): Chess {
   return new Chess(fen);
 }
 
-self.onmessage = (e: MessageEvent<MoveRequest>) => {
-  const { id, fen, sanHistory, profile } = e.data;
+self.onmessage = (e: MessageEvent<MoveRequest | AnalysisRequest>) => {
+  const request = e.data;
+  const { id, fen, sanHistory } = request;
   try {
-    const chess = buildPosition(fen, sanHistory);
-    const { move, evalCp, depthReached, fromBook } = findMove(chess, profile);
+    const chess = buildPosition(fen, sanHistory, "type" in request ? request.startFen : undefined);
+    if ("type" in request) {
+      const response: AnalysisResponse = { id, ok: true, analysis: analyzePosition(chess, request.playedSan) };
+      (self as unknown as Worker).postMessage(response);
+      return;
+    }
+    const { move, evalCp, depthReached, fromBook } = findMove(chess, request.profile);
     const response: WorkerResponse = {
       id, ok: true,
       from: move.from, to: move.to,

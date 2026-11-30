@@ -1,20 +1,33 @@
-# Third-party artwork
+# Third-party notices
 
-## Papercut chess pieces
+## Lichess puzzles
 
-- Artist: Nikolay Anzarov
-- License: Creative Commons Attribution 4.0 International (CC BY 4.0)
-- License text: https://creativecommons.org/licenses/by/4.0/
-- Source: distributed with lichess, `public/piece/papercut` in
-  https://github.com/lichess-org/lila — the attribution and license above are
-  recorded in that repository's
-  [COPYING.md](https://github.com/lichess-org/lila/blob/master/COPYING.md).
+The offline puzzle collection is selected from the [Lichess puzzle database](https://database.lichess.org/#puzzles), published under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Each entry retains the original Lichess puzzle ID, rating and selected theme tags. The starting position includes the opponent's setup move.
 
-The white and black SVG pieces are embedded in the plugin bundle. The drawings
-themselves are unmodified; the vendoring script (`vendor-pieces.mjs`) only
-removes the Inkscape editor state each file carries — canvas settings and
-`inkscape:`/`sodipodi:` attributes, which render nothing — and checks that the
-element census of the drawing is unchanged afterwards.
+## chess.js
 
-The artwork remains licensed under CC BY 4.0, separately from the plugin's own
-source code, which is MIT (see LICENSE).
+Chess includes [chess.js](https://github.com/jhlywa/chess.js) under the BSD 2-Clause License.
+
+Copyright (c) 2025, Jeff Hlywa (jhlywa@gmail.com)
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice,
+   this list of conditions and the following disclaimer.
+2. Redistributions in binary form must reproduce the above copyright notice,
+   this list of conditions and the following disclaimer in the documentation
+   and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE
+LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+POSSIBILITY OF SUCH DAMAGE.

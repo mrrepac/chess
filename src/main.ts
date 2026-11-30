@@ -2,10 +2,11 @@ import { Notice, Plugin } from "obsidian";
 import { ChessSettingTab } from "./settings";
 import { GameController } from "./game-controller";
 import { ChessView, VIEW_TYPE_CHESS } from "./view";
+import { applySeriesAction, isSeriesPuzzleFinished, restorePuzzleSeries, type PuzzleSeriesPort } from "./puzzle-series";
 import { describeRecord, t } from "./i18n";
 import {
   clampAdaptiveThreshold, clampDifficulty, DEFAULT_SETTINGS, MAX_DIFFICULTY,
-  MIN_DIFFICULTY, sanitizeLevelStats
+  MIN_DIFFICULTY, parseReplyDelay, sanitizeLevelStats
 } from "./types";
 import type { ChessBotSettings, Difficulty, GameOutcome, LevelRecord } from "./types";
 
@@ -16,6 +17,26 @@ const MAX_TIME_CONTROL_MINUTES = 180;
 export default class ChessBotPlugin extends Plugin {
   settings: ChessBotSettings;
   controller: GameController;
+  private pendingSave: Promise<void> | null = null;
+
+  readonly puzzleSeries: PuzzleSeriesPort = {
+    read: () => this.settings.puzzleSeries,
+    act: (expected, action) => {
+      const previous = this.settings.puzzleSeries;
+      const next = applySeriesAction(previous, expected, action, this.settings.solvedPuzzles);
+      if (next !== previous) {
+        this.settings.puzzleSeries = next;
+        const run = next.active;
+        if (run && action.kind === "play" && isSeriesPuzzleFinished(run) && !run.shown) {
+          const id = run.ids[run.index];
+          if (!this.settings.solvedPuzzles.includes(id)) this.settings.solvedPuzzles.push(id);
+        }
+        // The run, clean finish and individual credit reach disk in one write.
+        void this.saveSettings();
+      }
+      return next;
+    }
+  };
 
   async onload() {
     await this.loadSettings();
@@ -40,6 +61,11 @@ export default class ChessBotPlugin extends Plugin {
       name: t("cmdOpen"),
       callback: () => this.activateView()
     });
+    this.addCommand({
+      id: "open-puzzles",
+      name: t("cmdOpenPuzzles"),
+      callback: () => this.activateView(true)
+    });
 
     this.addSettingTab(new ChessSettingTab(this.app, this));
   }
@@ -48,14 +74,16 @@ export default class ChessBotPlugin extends Plugin {
     this.controller?.dispose();
   }
 
-  async activateView() {
+  async activateView(puzzles = false) {
     const { workspace } = this.app;
-    let leaf = workspace.getLeavesOfType(VIEW_TYPE_CHESS)[0];
+    let leaf = puzzles && workspace.activeLeaf?.view instanceof ChessView
+      ? workspace.activeLeaf : workspace.getLeavesOfType(VIEW_TYPE_CHESS)[0];
     if (!leaf) {
       leaf = workspace.getLeaf(true);
       await leaf.setViewState({ type: VIEW_TYPE_CHESS, active: true });
     }
     await workspace.revealLeaf(leaf);
+    if (puzzles && leaf.view instanceof ChessView) leaf.view.openPuzzles();
   }
 
   get timeControlMs(): number {
@@ -64,6 +92,12 @@ export default class ChessBotPlugin extends Plugin {
 
   get incrementMs(): number {
     return this.settings.incrementSeconds * 1000;
+  }
+
+  markPuzzleSolved(id: string): void {
+    if (this.settings.solvedPuzzles.includes(id)) return;
+    this.settings.solvedPuzzles.push(id);
+    void this.saveSettings();
   }
 
   /** Setting the level by hand is a statement about where you want to play, so
@@ -253,6 +287,7 @@ export default class ChessBotPlugin extends Plugin {
     if (raw) delete raw.showEvaluation;
     this.settings = { ...DEFAULT_SETTINGS, ...(raw ?? {}) };
     this.settings.difficulty = clampDifficulty(this.settings.difficulty);
+    this.settings.coachEnabled = this.settings.coachEnabled === true;
 
     const minutes = Math.round(Number(this.settings.timeControlMinutes));
     this.settings.timeControlMinutes = Number.isFinite(minutes)
@@ -270,11 +305,17 @@ export default class ChessBotPlugin extends Plugin {
       : DEFAULT_SETTINGS.soundVolume;
 
     this.settings.adaptiveThreshold = clampAdaptiveThreshold(this.settings.adaptiveThreshold);
+    this.settings.replyDelaySeconds = parseReplyDelay(this.settings.replyDelaySeconds);
 
     const streak = Math.round(Number(this.settings.resultStreak));
     this.settings.resultStreak = Number.isFinite(streak) ? streak : 0;
 
     this.settings.levelStats = sanitizeLevelStats(this.settings.levelStats);
+    this.settings.puzzleSeries = restorePuzzleSeries(raw?.puzzleSeries);
+    const solved = this.settings.solvedPuzzles;
+    this.settings.solvedPuzzles = Array.isArray(solved)
+      ? [...new Set(solved.filter(id => typeof id === "string" && /^[a-zA-Z0-9]{5}$/.test(id)))]
+      : [];
 
     if (!["w", "b", "random"].includes(this.settings.playerColor)) {
       this.settings.playerColor = DEFAULT_SETTINGS.playerColor;
@@ -285,7 +326,15 @@ export default class ChessBotPlugin extends Plugin {
   }
 
   async saveSettings() {
-    await this.saveData(this.settings);
+    // A retry may arrive while the rejected move is still being saved.
+    const save = () => this.saveData(this.settings);
+    const write = this.pendingSave ? this.pendingSave.then(save, save) : save();
+    this.pendingSave = write;
+    try {
+      await write;
+    } finally {
+      if (this.pendingSave === write) this.pendingSave = null;
+    }
     this.refreshBoards();
   }
 }

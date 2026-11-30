@@ -22,13 +22,12 @@ export default async function run() {
   s.check("the piece set contains all 12 SVG pieces", () =>
     expectedPieces.every(key => PIECE_IMAGES[key]?.startsWith("data:image/svg+xml;base64,")));
 
-  // The vendoring script strips Inkscape's editor state out of the artwork.
-  // A drawing that lost a path on the way in would still be a valid data URI.
-  s.check("every piece still carries a drawing", () =>
+  s.check("each piece has its own self-contained drawing", () =>
+    new Set(expectedPieces.map(key => PIECE_IMAGES[key])).size === 12 &&
     expectedPieces.every(key => {
       const svg = Buffer.from(PIECE_IMAGES[key].split(",")[1], "base64").toString("utf8");
       return svg.startsWith("<svg") && svg.endsWith("</svg>") && /<path[\s/>]/.test(svg)
-        && !svg.includes("sodipodi:") && !svg.includes("inkscape:");
+        && svg.includes('viewBox="0 0 64 64"');
     }));
 
   // --- the private chess.js API the search is built on -----------------------
@@ -284,6 +283,234 @@ export default async function run() {
     for (const san of ["Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1", "Ng8"]) chess.move(san);
     const { move } = findMove(chess, DIFFICULTY_PROFILES[7], () => 0.99);
     return isLegal(chess, move);
+  });
+
+  const worker = { responses: [], postMessage(response) { this.responses.push(response); } };
+  load(await bundle("src/engine-worker.ts"), { globals: { self: worker } });
+  function analyze(chess, playedSan, startFen) {
+    worker.onmessage({ data: {
+      type: "analyze", id: 42, fen: chess.fen(), sanHistory: chess.history(), playedSan, startFen
+    } });
+    const response = worker.responses.pop();
+    if (!response.ok) throw new Error(response.error);
+    if (response.id !== 42) throw new Error("wrong request ID");
+    return response.analysis;
+  }
+
+  s.check("review compares exact scores for either mover and gives legal tactical lines", () => {
+    for (const [color, mistake, capture] of [["w", "Ra2", "Rxa2"], ["b", "Ra7", "Rxa7"]]) {
+      const chess = new Chess(`r3k3/8/8/8/8/8/8/R3K3 ${color} - - 0 1`);
+      const { best, played, quality, lossCp } = analyze(chess, mistake);
+      if (quality !== "blunder" || lossCp !== best.scoreCp - played.scoreCp ||
+          lossCp < 800 || best.scoreCp <= 0 || played.scoreCp >= 0 ||
+          played.san[0] !== mistake || played.san[1] !== capture) return false;
+      for (const line of [best, played]) {
+        const replay = new Chess(chess.fen());
+        line.san.forEach(san => replay.move(san, { strict: true }));
+      }
+    }
+    return true;
+  });
+
+  s.check("asking for a hint, and subsequently playing it, produces identical analysis", () => {
+    const chess = new Chess();
+    const hint = analyze(chess);
+    const review = analyze(chess, hint.best.san[0]);
+    return !hint.played && !hint.quality && hint.depth === review.depth &&
+      JSON.stringify(hint.best) === JSON.stringify(review.played) &&
+      review.quality === "best" && review.lossCp === 0;
+  });
+
+  s.check("book marks a recorded move for the exact opening position, on either side", () => {
+    const chess = new Chess();
+    if (analyze(chess, "e4").quality !== "book" || analyze(chess, "h4").quality === "book") return false;
+    chess.move("e4");
+    if (analyze(chess, "c5").quality !== "book") return false;
+    const offBook = new Chess();
+    offBook.move("h4");
+    return analyze(offBook, "c5").quality !== "book";
+  });
+
+  s.check("Morphy's Opera Game queen sacrifice and its black mirror earn brilliant", () => {
+    const examples = [
+      ["4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16", "Qb8+ Nxb8 Rd8#"],
+      ["2kr4/ppp2ppp/1q6/4p3/4P1b1/4Q3/P2N1PPP/4KB1R b K - 0 16", "Qb1+ Nxb1 Rd1#"]
+    ];
+    return examples.every(([fen, expected]) => {
+      const chess = new Chess(fen);
+      const hint = analyze(chess);
+      const review = analyze(chess, expected.split(" ")[0]);
+      return review.quality === "brilliant" && hint.best.mateIn === 2 &&
+        hint.best.san.join(" ") === expected && review.played.san.join(" ") === expected;
+    });
+  });
+
+  s.check("a bishop sacrifice that deflects the king wins the queen and earns brilliant", () => {
+    const chess = new Chess("3qkn2/4p3/8/8/2B5/8/8/3R3K w - - 0 14");
+    const result = analyze(chess, "Bf7+");
+    return result.quality === "brilliant" && result.played.mateIn === null &&
+      result.played.san.join(" ") === "Bf7+ Kxf7 Rxd8";
+  });
+
+  s.check("a queen offered without the mating rook is a blunder", () => {
+    const chess = new Chess("4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2K5 w k - 0 16");
+    return analyze(chess, "Qb8+").quality === "blunder";
+  });
+
+  s.check("one legal reply is forced even when it leads to mate", () => {
+    const forced = new Chess("4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 0 16");
+    forced.move("Qb8+");
+    const r = analyze(forced, "Nxb8");
+    return forced.moves().length === 1 && r.quality === "forced" &&
+      r.played.mateIn === -1 && !r.alternative;
+  });
+
+  s.check("only good can preserve a draw for either side and supplies the strongest alternative", () => {
+    for (const [fen, played, other] of [
+      ["3qk3/8/8/8/8/8/8/3RK3 w - - 0 12", "Rxd8+", "Rc1"],
+      ["3rk3/8/8/8/8/8/8/3QK3 b - - 0 12", "Rxd1+", "Rc8"]
+    ]) {
+      const chess = new Chess(fen);
+      const r = analyze(chess, played);
+      if (r.quality !== "onlyGood" || r.played.scoreCp !== 0 || r.alternative.san[0] !== other ||
+          r.alternative.scoreCp > -400 || r.lossCp !== 0) return false;
+      const worse = analyze(chess, other);
+      if (worse.quality === "onlyGood" || worse.alternative ||
+          JSON.stringify(worse.played) !== JSON.stringify(r.alternative)) return false;
+      r.alternative.san.forEach(san => chess.move(san, { strict: true }));
+    }
+    return true;
+  });
+
+  s.check("avoiding mate is only good when the chosen position remains playable", () => {
+    const draw = new Chess("8/8/8/8/8/k7/2q5/1K6 w - - 0 1");
+    const wonQueen = analyze(draw, "Kxc2");
+    if (wonQueen.quality !== "onlyGood" || wonQueen.alternative?.mateIn !== -1 ||
+        wonQueen.alternative.san.join(" ") !== "Ka1 Qd1#") return false;
+    // With another black queen, Kxc2 still loses: surviving the immediate
+    // mate is now merely the best move in a lost position.
+    const losing = new Chess("8/8/7q/8/8/k7/2q5/1K6 w - - 0 1");
+    const lost = analyze(losing, "Kxc2");
+    return lost.quality === "best" && lost.played.scoreCp < -800 && !lost.alternative;
+  });
+
+  s.check("winning material does not earn only good when other moves still hold", () => {
+    const chess = new Chess("r3k3/8/8/8/8/8/8/R3K3 w - - 0 1");
+    const wonRook = analyze(chess, "Rxa8+");
+    return wonRook.quality === "best" && wonRook.played.scoreCp >= 400 && !wonRook.alternative;
+  });
+
+  function replay(moves) {
+    const chess = new Chess();
+    moves.split(" ").forEach(san => chess.move(san));
+    return chess;
+  }
+
+  s.check("excellent is close to best but distinguishable from best and good", () => {
+    const chess = replay("e4 e5 Nf3 Nc6 Bc4 Nf6");
+    const excellent = analyze(chess, "d4");
+    return excellent.quality === "excellent" && excellent.lossCp === 20 &&
+      analyze(chess, "Nc3").quality === "best" && analyze(new Chess(), "d3").quality === "good";
+  });
+
+  s.check("the same newly hanging queen produces a great reply or a missed chance", () => {
+    const chess = replay("e4 e5 Nf3 Qh4");
+    const great = analyze(chess, "Nxh4");
+    const missed = analyze(chess, "Nc3");
+    if (great.quality !== "great" || missed.quality !== "miss" || great.best.san[0] !== "Nxh4" ||
+        missed.opportunity.kind !== "advantage" || great.opportunity.previousSan !== "Qh4" ||
+        JSON.stringify(great.opportunity) !== JSON.stringify(missed.opportunity)) return false;
+    chess.undo();
+    const better = great.opportunity.previousBest;
+    better.san.forEach(san => chess.move(san, { strict: true }));
+    return better.san[0] === "Nc6" && better.scoreCp < 0;
+  });
+
+  s.check("a fresh mating chance is graded for either color, from the correct previous ply", () => {
+    for (const [moves, wins, misses, previous] of [
+      ["f3 e5 g4", "Qh4#", "Nc6", "g4"],
+      ["e4 e5 Qh5 Nc6 Bc4 Nf6", "Qxf7#", "Bxf7+", "Nf6"]
+    ]) {
+      const chess = replay(moves);
+      const great = analyze(chess, wins);
+      const miss = analyze(chess, misses);
+      if (great.quality !== "great" || miss.quality !== "miss" || great.best.mateIn !== 1 ||
+          great.opportunity.kind !== "mate" || miss.opportunity.previousSan !== previous) return false;
+    }
+    return true;
+  });
+
+  s.check("a missed saving chance identifies the opponent's forgone winning capture", () => {
+    const chess = replay("e4 e5 Nf3 Qh4 a3");
+    const result = analyze(chess, "Nc6");
+    return result.quality === "miss" && result.opportunity.kind === "save" &&
+      result.opportunity.previousSan === "a3" && result.opportunity.previousBest.san[0] === "Nxh4" &&
+      result.best.san[0] === "Qxe4+" && result.played.scoreCp < -800;
+  });
+
+  s.check("history-free analysis avoids invented turning points", () => {
+    const game = replay("e4 e5 Nf3 Qh4");
+    const bare = new Chess(game.fen());
+    const strong = analyze(bare, "Nxh4");
+    const weak = analyze(bare, "Nc3");
+    // The same moves and board only tell us what is good now; the missing
+    // previous position cannot support an attribution to an opponent error.
+    return strong.quality === "best" && weak.quality === "blunder" &&
+      !strong.opportunity && !weak.opportunity;
+  });
+
+  s.check("a supplied custom start enables contextual grades only for a matching replay", () => {
+    const start = replay("e4 e5 Nf3").fen();
+    const partial = new Chess(start);
+    partial.move("Qh4");
+    const goodReplay = analyze(partial, "Nxh4", start);
+    const wrongReplay = analyze(partial, "Nxh4", new Chess().fen());
+    return goodReplay.quality === "great" && goodReplay.opportunity.previousSan === "Qh4" &&
+      wrongReplay.quality === "best" && !wrongReplay.opportunity;
+  });
+
+  s.check("a great reply can convert a turning point shared by multiple winning moves", () => {
+    const choices = replay("e4 e5 Qf3 Nf6 Qxf6");
+    const great = analyze(choices, "Qxf6");
+    const second = analyze(choices, "gxf6");
+    return great.quality === "great" && great.opportunity.kind === "advantage" &&
+      great.opportunity.previousSan === "Qxf6" && second.quality === "good" &&
+      second.played.scoreCp >= 500 && !second.opportunity;
+  });
+
+  s.check("allowing mate gives the mating reply without a centipawn loss", () => {
+    const chess = new Chess();
+    chess.move("f3"); chess.move("e5");
+    const { quality, played, lossCp } = analyze(chess, "g4");
+    return quality === "blunder" && played.mateIn === -1 && played.scoreCp === null &&
+      lossCp === undefined && played.san.join(" ") === "g4 Qh4#";
+  });
+
+  s.check("checkmate takes precedence over reaching the fifty-move threshold", () => {
+    const chess = new Chess("7k/8/5KQ1/8/8/8/8/8 w - - 99 1");
+    const { quality, played } = analyze(chess, "Qg7#");
+    return quality === "best" && played.mateIn === 1 && played.san.length === 1;
+  });
+
+  s.check("review distinguishes underpromotion and scores insufficient material as a draw", () => {
+    const chess = new Chess("8/3P2k1/8/8/8/8/6K1/8 w - - 0 1");
+    const { best, played, quality } = analyze(chess, "d8=N");
+    return best.san[0] === "d8=Q" && played.san.join(" ") === "d8=N" &&
+      played.scoreCp === 0 && quality === "blunder";
+  });
+
+  s.check("analysis worker uses game history to recognize an actual threefold draw", () => {
+    const chess = new Chess();
+    for (const san of ["Nf3", "Nf6", "Ng1", "Ng8", "Nf3", "Nf6", "Ng1"]) chess.move(san);
+    const { played } = analyze(chess, "Ng8");
+    return played.scoreCp === 0 && played.mateIn === null && played.san.join(" ") === "Ng8";
+  });
+
+  s.check("illegal review input returns a tagged error and the worker remains usable", () => {
+    const chess = new Chess();
+    worker.onmessage({ data: { type: "analyze", id: 9, fen: chess.fen(), playedSan: "Ke8" } });
+    const failure = worker.responses.pop();
+    return !failure.ok && failure.id === 9 && Boolean(failure.error) && Boolean(analyze(chess).best);
   });
 
   return s.report();

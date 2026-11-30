@@ -1,9 +1,9 @@
 {
   "id": "chess",
   "name": "Chess",
-  "version": "1.0.2",
+  "version": "1.7.1",
   "minAppVersion": "1.7.2",
-  "description": "Play chess against a built-in bot with adjustable 1-10 difficulty, in a workspace pane.",
+  "description": "Play chess against a local bot, get coaching hints and review your games move by move.",
   "author": "mrrepac",
   "authorUrl": "https://github.com/mrrepac",
   "isDesktopOnly": false

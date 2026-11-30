@@ -6,7 +6,19 @@ Play chess against a built-in bot in an [Obsidian](https://obsidian.md) pane. No
 
 <img src="docs/board.png" alt="The chess board in an Obsidian pane" width="440">
 
+**Evaluation and move grades.** The bar beside the board shows the advantage in pawns. A positive score favors White. Each move gets a badge on its destination square, and both players’ latest grades stay above the board. 📖 marks a move in the opening book, ?? a blunder, and !! a brilliant tactical sacrifice. The bar follows the displayed position during review. Move grades and the bar are available with the coach turned off.
+
+**Coach.** Choose **Turn on coach** beside the board for feedback after your moves. After a mistake or blunder the bot waits, with your clock paused. **Try another move** restores the position before your move. **Keep my move** lets the bot reply. **Give me a hint** highlights the piece the coach suggests moving. **Show move** also marks its destination.
+
+✓ marks a good move and ✦ an excellent move close to the engine’s first choice. → marks the only legal move. ! can mark either the only move that keeps a playable position or a turning point where a player seizes a new chance after an opponent’s error. × marks a missed opportunity. Review the engine’s line to see what was available.
+
+**Game review.** Choose **Review game** after a game ends. The local engine checks both sides’ moves. The inaccuracy, mistake, blunder and missed opportunity counts cover your moves. Select a move in a line to see the opponent’s possible reply or the engine’s alternative on the board. Assessments use a limited search depth.
+
 ## Highlights
+
+- **Offline puzzles.** Open **Puzzles** above the board or run **Chess: Open chess puzzles** from any note. Each series draws 5 easy puzzles (rating below 1200), 4 medium (1200–1599) and 3 hard (1600+) from a 10,000-puzzle Lichess collection. The puzzle controls sit above the board. Each tier draws unsolved puzzles at random and fills any remaining slots with previously solved puzzles. The previous series is excluded. Finish all twelve without a wrong move or a revealed solution move to record a completed series and bank 22 points (1, 2 and 3 per puzzle by difficulty). A piece hint keeps the series eligible. After a mistake you can finish for practice or start a new series. Your current position, successful series and points are saved in the vault. Free training still offers filters by theme and rating. [Lichess puzzle database](https://database.lichess.org/#puzzles)
+
+- **Practice your mistakes.** After a game, choose **Practice my mistakes** to revisit your inaccuracies, mistakes, blunders and missed opportunities. Play the engine’s move on the board, ask for a piece hint, or reveal the solution. After each position you can compare the solution with your original move.
 
 - **Ten difficulty levels that actually differ.** The table behind them is measured, not guessed. What makes the low levels genuinely beatable is not a smaller number: below level 4 the search has no capture-only extension at its leaves, so the bot walks a piece onto a square it just vacated a capture from — a mistake you can see and punish, rather than "weaker Elo". The top levels always play the best move they found and search three to four plies deep inside their time budget.
 - **Difficulty that follows your results.** Off by default. Turn it on and the level moves a step once you win — or lose — several games in a row (one to five, your choice). Draws break the streak without moving anything, and undoing a finished game takes the change back with it.
@@ -14,8 +26,9 @@ Play chess against a built-in bot in an [Obsidian](https://obsidian.md) pane. No
 - **An opening book.** 56 lines of classical theory, used from level 5 up — the bot varies its openings instead of walking into the same position every game. Levels 1–4 are on their own from move one, which is the point of them.
 - **Move by mouse, drag, or keyboard.** Click to pick up and click to place, or drag the piece; arrow keys and Enter work the board without a mouse, and every square is labelled for screen readers.
 - **It tells you why a move is illegal.** A move that cannot be played flashes the square and says what is in the way — a blocked path, a pinned piece, a king still in check — instead of quietly ignoring the click.
-- **An arrow for the bot's move,** so you can see what it just played on a crowded board. Both squares stay highlighted either way.
-- **Step back through the game.** Right-click the board to walk backwards, left-click to walk forward. Reviewing never changes the result.
+- **Time to read your move.** The bot searches in the background while the board holds your move and grade for 1.5 seconds. Your clock stays paused. Choose **Show bot reply** to advance early. The Chess settings let you change the pause or wait for the button on every move. The grades above the board name each player. Your piece keeps its badge after the bot replies if it is still on the board.
+- **Animated moves.** Click, tap or select two squares with the keyboard and your piece slides to its destination. Dragged pieces land immediately. When castling, the king and rook slide together. You can turn off the bot’s arrow in settings. With reduced motion enabled on your device, the board shows the final position immediately.
+- **Step back through the game.** Right-click the board to step back, then left-click to step forward. Pieces slide in either direction, and stepping back through a capture returns the captured piece to its square. Reviewing never changes the result.
 - **A tally per level.** Wins, losses and draws for every level you have played, on the board's tooltip, in the level menu and in the settings. A game counts towards the level it was actually played at.
 - **Sounds** for moves, captures, check and the end of a game — synthesised, no audio files, and adjustable or off.
 - **Desktop and mobile.**
@@ -36,9 +49,8 @@ Alpha-beta search with a transposition table, iterative deepening, quiescence at
 
 ## Credits
 
-The chess piece artwork is not mine and is licensed separately from the plugin's code — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The plugin uses Jeff Hlywa’s chess.js library for the rules of play. [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-The plugin's own code is [MIT](LICENSE). The bundled piece artwork is not covered
-by it and keeps its own license — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The plugin code and the original SVG pieces drawn for its wooden board are available under the [MIT License](LICENSE).

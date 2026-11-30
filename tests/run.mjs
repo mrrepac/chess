@@ -1,8 +1,16 @@
 import engine from "./engine.test.mjs";
 import smoke from "./smoke.test.mjs";
 import controller from "./controller.test.mjs";
+import boardInput from "./board-input.test.mjs";
+import boardAnalysis from "./board-analysis.test.mjs";
+import analysisClient from "./analysis-client.test.mjs";
+import gameReview from "./game-review.test.mjs";
+import gameCoach from "./game-coach.test.mjs";
+import puzzleMode from "./puzzle-mode.test.mjs";
+import puzzleData from "./puzzle-data.test.mjs";
+import puzzleSeries from "./puzzle-series.test.mjs";
 
-const suites = [engine, controller, smoke];
+const suites = [engine, controller, boardInput, analysisClient, boardAnalysis, gameCoach, gameReview, puzzleData, puzzleSeries, puzzleMode, smoke];
 
 let ok = true;
 for (const runSuite of suites) {

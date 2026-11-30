@@ -33,11 +33,10 @@ export default async function run() {
   s.check("closing a view dismisses a promotion picker mounted on document.body",
     /onClose\(\)[\s\S]*?this\.finishPromotion\?\.\(undefined\)/.test(viewSource));
 
-  const buildSource = await readFile(new URL("../esbuild.config.mjs", import.meta.url), "utf8");
-  s.check("the installed bundle retains the Papercut attribution",
-    /const banner = `\/\*!/.test(buildSource)
-      && /Nikolay Anzarov/.test(buildSource)
-      && /creativecommons\.org\/licenses\/by\/4\.0/.test(buildSource));
+  const thirdPartyNotices = await readFile(new URL("../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
+  const chessLicense = await readFile(new URL("../node_modules/chess.js/LICENSE", import.meta.url), "utf8");
+  s.check("the third-party notices include the bundled chess.js license",
+    thirdPartyNotices.replace(/\r\n/g, "\n").includes(chessLicense.replace(/\r\n/g, "\n").trimEnd()));
 
   const registered = [];
   const commands = [];
@@ -88,8 +87,21 @@ export default async function run() {
   s.check("adds a ribbon icon", ribbonAdded);
   s.check("adds a settings tab", settingTabAdded);
   s.check("registers the open-board command", commands.some(c => c.id === "open-board"));
+  s.check("the puzzle command opens the puzzle board directly", async () => {
+    const command = commands.find(c => c.id === "open-puzzles");
+    let requested = false;
+    const activate = plugin.activateView;
+    plugin.activateView = async puzzles => { requested = puzzles; };
+    try {
+      await command.callback();
+      return requested === true;
+    } finally {
+      plugin.activateView = activate;
+    }
+  });
   s.check("loads default settings (difficulty 5)", plugin.settings.difficulty === 5);
   s.check("defaults to a ten-minute clock", plugin.settings.timeControlMinutes === 10);
+  s.check("the default reply pause is 1.5 seconds", plugin.settings.replyDelaySeconds === 1.5);
   s.check("the bot's move arrow is on by default", plugin.settings.showMoveArrow === true);
   s.check("the board follows the player by default", plugin.settings.boardOrientation === "player");
   s.check("creates a game controller with a starting position", () =>
@@ -104,6 +116,33 @@ export default async function run() {
   await plugin.persistGame();
   s.check("persistGame writes a saved game to data.json", () => savedData.current?.savedGame?.fen != null);
 
+  s.check("a slow save of a played move cannot overwrite a later retry", async () => {
+    const p = new ChessBotPlugin();
+    await p.onload();
+    const original = p.controller.chess.fen();
+    p.controller.applyHumanMove("e2", "e4");
+    const written = [];
+    let finishFirst;
+    const firstWrite = new Promise(resolve => { finishFirst = resolve; });
+    let started;
+    const startedWriting = new Promise(resolve => { started = resolve; });
+    p.saveData = async settings => {
+      const fen = settings.savedGame.fen;
+      if (fen !== original) {
+        started();
+        await firstWrite;
+      }
+      written.push(fen);
+    };
+    const played = p.persistGame();
+    await startedWriting;
+    p.controller.undoHumanTurn();
+    const retried = p.persistGame();
+    finishFirst();
+    await Promise.all([played, retried]);
+    return written.length === 2 && written[0] !== original && written[1] === original;
+  });
+
   // --- data.json is a file a person can edit ---------------------------------
   const bootWith = async (data) => {
     savedData.current = data;
@@ -111,6 +150,32 @@ export default async function run() {
     await p.onload();
     return p;
   };
+
+  {
+    const p = await bootWith({ solvedPuzzles: ["00sHx", null, "00sHx", 7, "malformed"] });
+    let saved;
+    p.saveData = async data => { saved = JSON.parse(JSON.stringify(data)); };
+    const original = p.controller.serialize();
+    p.markPuzzleSolved("00sJ9");
+    p.markPuzzleSolved("00sJ9");
+    s.check("solved puzzle IDs are cleaned, saved once per ID and independent of game statistics",
+      saved.solvedPuzzles.join(" ") === "00sHx 00sJ9" && !Object.keys(saved.levelStats).length &&
+      JSON.stringify(p.controller.serialize()) === JSON.stringify(original));
+    const fresh = await bootWith({});
+    s.check("existing vaults start with an empty puzzle record", fresh.settings.solvedPuzzles.length === 0);
+  }
+
+  {
+    const manual = await bootWith({ replyDelaySeconds: "manual" });
+    const fast = await bootWith({ replyDelaySeconds: 0 });
+    const fractional = await bootWith({ replyDelaySeconds: "1.5" });
+    const longer = await bootWith({ replyDelaySeconds: 3 });
+    const invalid = await bootWith({ replyDelaySeconds: null });
+    s.check("manual and immediate replies survive reload and invalid delays use the default",
+      manual.settings.replyDelaySeconds === "manual" && fast.settings.replyDelaySeconds === 0 &&
+      fractional.settings.replyDelaySeconds === 1.5 && longer.settings.replyDelaySeconds === 3 &&
+      invalid.settings.replyDelaySeconds === 1.5);
+  }
 
   {
     const p = await bootWith({ difficulty: 42, timeControlMinutes: -5, soundVolume: 900, playerColor: "purple" });

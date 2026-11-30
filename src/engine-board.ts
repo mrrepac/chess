@@ -41,6 +41,8 @@ interface InternalPiece {
 export interface EngineBoard {
   turn(): Color;
   isCheck(): boolean;
+  isCheckmate(): boolean;
+  isInsufficientMaterial(): boolean;
   _moves(options?: { legal?: boolean; piece?: PieceSymbol; square?: Square }): InternalMove[];
   _makeMove(move: InternalMove): void;
   _undoMove(): InternalMove | null;

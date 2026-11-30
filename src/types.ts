@@ -1,4 +1,5 @@
 import type { PieceSymbol, Square } from "chess.js";
+import type { PuzzleSeriesState } from "./puzzle-series";
 
 export type PlayerColor = "w" | "b";
 export type PlayerColorChoice = PlayerColor | "random";
@@ -88,6 +89,8 @@ export interface ChessBotSettings {
   incrementSeconds: number;
   /** Draw an arrow across the board for the bot's last move. */
   showMoveArrow: boolean;
+  coachEnabled: boolean;
+  replyDelaySeconds: 0 | 1 | 1.5 | 3 | 5 | "manual";
   /** Move the level a step once the same result repeats often enough. */
   adaptiveDifficulty: boolean;
   /** How many wins (or losses) in a row it takes to move the level. */
@@ -96,6 +99,8 @@ export interface ChessBotSettings {
   resultStreak: number;
   /** Wins, losses and draws per level, over every game ever finished. */
   levelStats: LevelStats;
+  solvedPuzzles: string[];
+  puzzleSeries: PuzzleSeriesState;
   savedGame: SavedGame | null;
 }
 
@@ -108,10 +113,14 @@ export const DEFAULT_SETTINGS: ChessBotSettings = {
   timeControlMinutes: 10,
   incrementSeconds: 0,
   showMoveArrow: true,
+  coachEnabled: false,
+  replyDelaySeconds: 1.5,
   adaptiveDifficulty: false,
   adaptiveThreshold: 3,
   resultStreak: 0,
   levelStats: {},
+  solvedPuzzles: [],
+  puzzleSeries: { active: null, history: [] },
   savedGame: null
 };
 
@@ -119,6 +128,14 @@ export const MIN_DIFFICULTY = 1;
 export const MAX_DIFFICULTY = 10;
 export const MIN_ADAPTIVE_THRESHOLD = 1;
 export const MAX_ADAPTIVE_THRESHOLD = 5;
+
+export function parseReplyDelay(value: unknown): ChessBotSettings["replyDelaySeconds"] {
+  if (value === "manual") return value;
+  for (const seconds of [0, 1, 1.5, 3, 5] as const) {
+    if (seconds === value || String(seconds) === value) return seconds;
+  }
+  return DEFAULT_SETTINGS.replyDelaySeconds;
+}
 
 export function clampDifficulty(value: unknown): Difficulty {
   const level = Math.round(Number(value));
