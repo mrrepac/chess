@@ -478,12 +478,17 @@ export class GameController {
     if (generation !== this.searchGeneration) return null;
     let botMove: Move | undefined;
     try {
-      const worker = new Worker(ensureWorkerUrl());
-      this.activeWorker = worker;
+      const worker = (this.activeWorker ??= new Worker(ensureWorkerUrl()));
       const id = nextRequestId++;
       const search = new Promise<WorkerResponse>((resolve, reject) => {
         worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => resolve(data);
-        worker.onerror = event => reject(new Error(event.message || "engine worker failed"));
+        worker.onerror = event => {
+          if (this.activeWorker === worker) {
+            worker.terminate();
+            this.activeWorker = null;
+          }
+          reject(new Error(event.message || "engine worker failed"));
+        };
         const request: MoveRequest = {
           id,
           fen: requestedFen,
@@ -492,12 +497,7 @@ export class GameController {
         };
         worker.postMessage(request);
       });
-      const response = await Promise.race([search, cancelled]).finally(() => {
-        if (this.activeWorker === worker) {
-          worker.terminate();
-          this.activeWorker = null;
-        }
-      });
+      const response = await Promise.race([search, cancelled]);
       if (!response || response.id !== id || generation !== this.searchGeneration) return null;
       if (!response.ok) throw new Error(response.error);
       if (gate) await gate;

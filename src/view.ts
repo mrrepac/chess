@@ -20,6 +20,8 @@ import { BoardAnalysis } from "./board-analysis";
 import { AnalysisClient } from "./analysis-client";
 import type { MoveQuality } from "./engine-analysis";
 import { EvaluationBar } from "./evaluation-bar";
+import { detectOpening } from "./opening-book";
+import { moment } from "obsidian";
 
 export const VIEW_TYPE_CHESS = "chess-bot-view";
 
@@ -38,6 +40,11 @@ interface DragState {
   preview: HTMLElement | null;
 }
 
+interface AnnotationDragState {
+  from: Square;
+  pointerId: number;
+}
+
 export class ChessView extends ItemView {
   private plugin: ChessBotPlugin;
   private controller: GameController;
@@ -50,7 +57,18 @@ export class ChessView extends ItemView {
   private clockEl: HTMLElement;
   private clockValueEl: HTMLElement;
   private scoreEl: HTMLElement;
+  private scorePiecesEl: HTMLElement;
   private scoreValueEl: HTMLElement;
+  private lastScorePiecesKey = "";
+  private historyHostEl: HTMLElement | null = null;
+  private historyTitleEl: HTMLElement | null = null;
+  private historyListEl: HTMLElement | null = null;
+  private historyFirstBtn: HTMLButtonElement | null = null;
+  private historyPrevBtn: HTMLButtonElement | null = null;
+  private historyNextBtn: HTMLButtonElement | null = null;
+  private historyLastBtn: HTMLButtonElement | null = null;
+  private lastHistoryKey = "";
+  private lastActivePly: number | null = -1;
   private analysis: BoardAnalysis | null = null;
   private retryBtn: HTMLButtonElement;
   private showReplyBtn: HTMLButtonElement;
@@ -62,11 +80,17 @@ export class ChessView extends ItemView {
   private review: GameReview | null = null;
   private puzzles: PuzzleMode | null = null;
   private puzzleEntry: HTMLButtonElement;
+  private puzzleMoveSource: "click" | "drag" | null = null;
+  private puzzleReplyTimer: number | null = null;
+  private puzzleMidState: { chess: Chess; lastMove: Move } | null = null;
   private gamePaneBeforePuzzles: { game: Chess; fen: string; square: Square | null; selected: Square | null } | null = null;
   private viewedChess: Chess;
   private viewedLastMove: Move | null = null;
   private selected: Square | null = null;
   private legalTargets = new Set<Square>();
+  private markedSquares = new Set<Square>();
+  private markedArrows = new Map<string, { from: Square; to: Square }>();
+  private annotationDrag: AnnotationDragState | null = null;
   private flipped = false;
   private unsubscribe: (() => void) | null = null;
   private sounds: ChessSounds;
@@ -89,7 +113,7 @@ export class ChessView extends ItemView {
     this.controller = plugin.controller;
     this.viewedChess = this.controller.chess;
     this.sounds = new ChessSounds(() =>
-      this.plugin.settings.soundEnabled ? this.plugin.settings.soundVolume / 100 : 0
+      this.plugin.settings?.soundEnabled ? this.plugin.settings.soundVolume / 100 : 0
     );
   }
 
@@ -103,6 +127,24 @@ export class ChessView extends ItemView {
 
   openPuzzles(): void {
     if (!this.puzzles?.isOpen) this.puzzles?.open();
+  }
+
+  canTriggerUndo(): boolean {
+    return !this.puzzles?.isOpen && this.reviewPly === null && !this.review?.isPracticing && this.controller.canUndo;
+  }
+
+  undoMove(): boolean {
+    if (!this.canTriggerUndo()) return false;
+    if (!this.controller.undoHumanTurn()) return false;
+    this.selected = null;
+    this.legalTargets.clear();
+    this.clearAnnotations();
+    if (this.hintTimer !== null) this.win?.clearTimeout(this.hintTimer);
+    this.hintTimer = null;
+    this.transientHint = null;
+    this.sounds.play("undo");
+    void this.plugin.persistGame();
+    return true;
   }
 
   /** The view's own document/window, so a popped-out pane keeps working:
@@ -162,7 +204,9 @@ export class ChessView extends ItemView {
     this.clockValueEl = this.clockEl.createSpan();
     this.scoreEl = controls.createSpan({ cls: "chess-bot-score" });
     setIcon(this.scoreEl, "scale");
+    this.scorePiecesEl = this.scoreEl.createSpan({ cls: "chess-bot-captured", attr: { "aria-hidden": "true" } });
     this.scoreValueEl = this.scoreEl.createSpan();
+    this.lastScorePiecesKey = "";
     this.puzzleEntry = controls.createEl("button", { text: t("puzzleEntry"), attr: { type: "button", "data-puzzle-entry": "" } });
     this.puzzleEntry.addEventListener("click", () => this.openPuzzles());
 
@@ -176,6 +220,11 @@ export class ChessView extends ItemView {
       setTooltip(button, label);
       return button;
     };
+
+    const undoBtn = iconButton("undo-2", t("tipUndo"));
+    undoBtn.addEventListener("click", () => {
+      this.undoMove();
+    });
 
     const actionBtn = iconButton("plus", t("tipNewGame"));
     actionBtn.addEventListener("click", () => {
@@ -224,13 +273,17 @@ export class ChessView extends ItemView {
     });
 
     const updateButtonStates = () => {
+      const lockedByReview = this.reviewPly !== null || !!this.review?.isPracticing;
+      undoBtn.disabled = lockedByReview || !this.controller.canUndo;
+      setTooltip(undoBtn, lockedByReview ? t("tipReviewFirst") : t("tipUndo"));
+
       const canResign = !this.controller.isGameOver && this.controller.historyLength > 0;
       const finished = this.controller.isGameOver;
       actionBtn.empty();
       setIcon(actionBtn, canResign ? "flag" : "plus");
       actionBtn.toggleClass("finished", finished);
       if (finished) actionBtn.createSpan({ cls: "chess-bot-action-label", text: t("tipNewGame") });
-      actionBtn.disabled = this.reviewPly !== null || !!this.review?.isPracticing;
+      actionBtn.disabled = lockedByReview;
       setTooltip(actionBtn, actionBtn.disabled
         ? t("tipReviewFirst")
         : canResign ? t("tipResign") : finished ? t("tipNewGameEnter") : t("tipNewGame"));
@@ -264,15 +317,26 @@ export class ChessView extends ItemView {
     // as it does. The constructor comes from the view's own window, so a
     // popped-out board observes with that window's implementation.
     const win = this.win as unknown as { ResizeObserver: typeof ResizeObserver };
-    this.boardResize = new win.ResizeObserver(() => this.drawBotMoveArrow());
+    this.boardResize = new win.ResizeObserver(() => {
+      this.drawBotMoveArrow();
+      this.paintAnnotations();
+    });
     this.boardResize.observe(this.boardEl);
 
     const analysis = new BoardAnalysis(grades, this.boardEl, new EvaluationBar(frame),
       (ply, move) => this.review?.analysisAt(ply, move));
     this.analysis = analysis;
     const lessons = layout.createDiv({ cls: "chess-bot-lessons" });
-    this.puzzles = new PuzzleMode(this.topbarEl.createDiv(), external => this.onPuzzleChange(external),
-      () => this.plugin.settings.solvedPuzzles, id => this.plugin.markPuzzleSolved(id), this.plugin.puzzleSeries);
+    this.mountMoveHistory(lessons);
+    this.puzzles = new PuzzleMode(
+      this.topbarEl.createDiv(),
+      external => this.onPuzzleChange(external),
+      () => this.plugin.settings.solvedPuzzles,
+      id => this.plugin.markPuzzleSolved(id),
+      this.plugin.puzzleSeries,
+      () => this.plugin.settings.failedPuzzles,
+      id => this.plugin.markPuzzleFailed(id)
+    );
     this.coach = new GameCoach(lessons.createDiv(), this.boardEl, this.controller, enabled => {
       this.plugin.settings.coachEnabled = enabled;
       if (!enabled) this.controller.disableCoachRetry();
@@ -283,6 +347,7 @@ export class ChessView extends ItemView {
       if (this.hintTimer !== null) this.win.clearTimeout(this.hintTimer);
       this.hintTimer = null;
       this.transientHint = null;
+      if (move && this.reviewPly === null) this.clearAnnotations();
       this.render();
       this.boardEl.querySelector<HTMLElement>(`[data-square="${move.from}"]`)?.focus();
       void this.plugin.persistGame();
@@ -302,6 +367,7 @@ export class ChessView extends ItemView {
       this.legalTargets.clear();
       this.finishDrag();
       if (focusDrill) this.keyboardSquare = this.review?.practiceHint ?? this.keyboardSquare;
+      this.clearAnnotations();
       this.render();
       if (focusDrill) this.boardEl.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus({ preventScroll: true });
     });
@@ -326,6 +392,7 @@ export class ChessView extends ItemView {
         this.syncLearning();
         return;
       }
+      if (move && this.reviewPly === null) this.clearAnnotations();
       this.render();
       if (move && this.reviewPly === null && this.viewedLastMove === move) {
         const finished = animateMove(this.boardEl, move);
@@ -361,9 +428,20 @@ export class ChessView extends ItemView {
     }
   }
 
+  private cancelPuzzleReply(): void {
+    if (this.puzzleReplyTimer !== null) {
+      this.win?.clearTimeout(this.puzzleReplyTimer);
+      this.puzzleReplyTimer = null;
+    }
+    this.puzzleMidState = null;
+  }
+
   private onPuzzleChange(external = false): void {
     const puzzles = this.puzzles;
     if (!puzzles) return;
+    this.cancelPuzzleReply();
+    const transition = !external ? puzzles.consumeTransition?.() ?? null : null;
+    const moveSource = this.puzzleMoveSource;
     const open = puzzles.isOpen;
     const previous = this.gamePaneBeforePuzzles;
     const entering = open && !previous;
@@ -375,7 +453,9 @@ export class ChessView extends ItemView {
     }
     this.finishPromotion?.(undefined);
     this.finishDrag();
-    if (this.hintTimer !== null) this.win.clearTimeout(this.hintTimer);
+    this.finishAnnotationDrag();
+    this.clearAnnotations();
+    if (this.hintTimer !== null) this.win?.clearTimeout(this.hintTimer);
     this.hintTimer = null;
     this.transientHint = null;
     this.selected = null;
@@ -405,7 +485,43 @@ export class ChessView extends ItemView {
     this.contentEl.toggleClass("chess-solving-puzzle", open);
     this.contentEl.toggleClass("chess-puzzle-empty", open && !puzzles.position);
     this.applyOrientation();
+
+    const animatePlayer = moveSource !== "drag";
+    const canStageReply = Boolean(open && transition?.player && transition.reply && this.win && this.boardEl?.clientWidth);
+    if (canStageReply && transition?.player && transition.reply) {
+      const midChess = new Chess(transition.player.after);
+      this.puzzleMidState = { chess: midChess, lastMove: transition.player };
+      this.render();
+      this.sounds.playMove(transition.player, midChess.isCheck(), null);
+      if (animatePlayer) void animateMove(this.boardEl, transition.player);
+      const reply = transition.reply;
+      const finished = transition.finished;
+      this.puzzleReplyTimer = this.win.setTimeout(() => {
+        this.puzzleReplyTimer = null;
+        this.puzzleMidState = null;
+        if (!this.puzzles?.isOpen || !this.puzzles.position) return;
+        this.render();
+        this.sounds.playMove(reply, this.puzzles.position.isCheck(), finished ? "win" : null);
+        void animateMove(this.boardEl, reply);
+        if (boardWasFocused && this.puzzles.canAttempt) {
+          this.boardEl.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus({ preventScroll: true });
+        }
+      }, animatePlayer ? 360 : 220);
+      return;
+    }
+
     this.render();
+    if (open && transition) {
+      if (transition.wrong) {
+        this.sounds.play("undo");
+      } else if (transition.player) {
+        const current = puzzles.position;
+        this.sounds.playMove(transition.reply ?? transition.player, current?.isCheck() ?? false, transition.finished ? "win" : null);
+        if (animatePlayer && !transition.reply && this.boardEl?.clientWidth) {
+          void animateMove(this.boardEl, transition.player);
+        }
+      }
+    }
     if (!open && previous) {
       this.puzzleEntry.focus({ preventScroll: true });
       if (!this.controller.engineError) void this.maybeTriggerBot();
@@ -424,12 +540,115 @@ export class ChessView extends ItemView {
     }
   }
 
+  private mountMoveHistory(parent: HTMLElement): void {
+    const host = parent.createDiv({ cls: "chess-move-history" });
+    host.hidden = true;
+    const header = host.createDiv({ cls: "chess-history-header" });
+    this.historyTitleEl = header.createDiv({ cls: "chess-history-title", text: t("movesTitle") });
+    const nav = header.createDiv({ cls: "chess-history-nav" });
+    const navButton = (icon: string, tip: string, onClick: () => void): HTMLButtonElement => {
+      const btn = nav.createEl("button", { cls: "chess-history-nav-btn", attr: { type: "button" } });
+      setIcon(btn, icon);
+      setTooltip(btn, tip);
+      btn.addEventListener("click", onClick);
+      return btn;
+    };
+    this.historyFirstBtn = navButton("chevrons-left", t("tipFirstMove"), () => this.jumpToPly(0));
+    this.historyPrevBtn = navButton("chevron-left", t("tipPrevMove"), () => this.stepHistory(-1));
+    this.historyNextBtn = navButton("chevron-right", t("tipNextMove"), () => this.stepHistory(1));
+    this.historyLastBtn = navButton("chevrons-right", t("tipLivePosition"), () => this.jumpToPly(null));
+    this.historyListEl = host.createDiv({ cls: "chess-history-list" });
+    this.historyHostEl = host;
+  }
+
+  private syncMoveHistory(): void {
+    const host = this.historyHostEl;
+    const list = this.historyListEl;
+    const titleEl = this.historyTitleEl;
+    if (!host || !list || !titleEl) return;
+    const practice = !!this.review?.isPracticing;
+    const moves = this.controller.chess.history();
+    const total = moves.length;
+    if (this.puzzles?.isOpen || practice || total === 0) {
+      host.hidden = true;
+      return;
+    }
+    host.hidden = false;
+    const locale = moment.locale() === "ru" ? "ru" : "en";
+    const opening = detectOpening(this.viewedChess, locale) ?? detectOpening(this.controller.chess, locale);
+    titleEl.setText(opening ? `${t("movesTitle")} · ${opening}` : t("movesTitle"));
+
+    const effectivePly = this.reviewPly ?? total;
+    if (this.historyFirstBtn) this.historyFirstBtn.disabled = effectivePly <= 0;
+    if (this.historyPrevBtn) this.historyPrevBtn.disabled = effectivePly <= 0;
+    if (this.historyNextBtn) this.historyNextBtn.disabled = this.reviewPly === null && this.variation.length === 0;
+    if (this.historyLastBtn) this.historyLastBtn.disabled = this.reviewPly === null && this.variation.length === 0;
+
+    const startFen = this.controller.chess.getHeaders().FEN ?? "";
+    const startBlack = startFen ? startFen.split(" ")[1] === "b" : false;
+    const startMoveNum = startFen ? Number(startFen.split(" ")[5] || 1) : 1;
+    const key = `${startFen}|${total}|${moves[total - 1] ?? ""}`;
+    const activePly = this.variation.length > 0 ? (this.reviewPly ?? total) : effectivePly;
+
+    if (key !== this.lastHistoryKey) {
+      this.lastHistoryKey = key;
+      this.lastActivePly = -1;
+      list.empty();
+      let moveNum = startMoveNum;
+      let i = 0;
+      if (startBlack && total > 0) {
+        const pair = list.createDiv({ cls: "chess-history-pair" });
+        pair.createSpan({ cls: "chess-history-num", text: `${moveNum}…` });
+        pair.createSpan({ cls: "chess-history-placeholder" });
+        const ply = 1;
+        const btn = pair.createEl("button", { cls: "chess-history-ply", text: moves[0], attr: { type: "button" } });
+        btn.dataset.ply = String(ply);
+        btn.addEventListener("click", () => this.jumpToPly(ply));
+        i = 1;
+        moveNum++;
+      }
+      while (i < total) {
+        const pair = list.createDiv({ cls: "chess-history-pair" });
+        pair.createSpan({ cls: "chess-history-num", text: `${moveNum}.` });
+        const whitePly = i + 1;
+        const wBtn = pair.createEl("button", { cls: "chess-history-ply", text: moves[i], attr: { type: "button" } });
+        wBtn.dataset.ply = String(whitePly);
+        wBtn.addEventListener("click", () => this.jumpToPly(whitePly));
+        if (i + 1 < total) {
+          const blackPly = i + 2;
+          const bBtn = pair.createEl("button", { cls: "chess-history-ply", text: moves[i + 1], attr: { type: "button" } });
+          bBtn.dataset.ply = String(blackPly);
+          bBtn.addEventListener("click", () => this.jumpToPly(blackPly));
+        }
+        i += 2;
+        moveNum++;
+      }
+    }
+
+    if (activePly !== this.lastActivePly) {
+      this.lastActivePly = activePly;
+      for (const el of Array.from(list.querySelectorAll<HTMLElement>(".chess-history-ply.active"))) {
+        el.removeClass("active");
+        el.removeAttribute("aria-current");
+      }
+      if (activePly > 0) {
+        const activeEl = list.querySelector<HTMLElement>(`.chess-history-ply[data-ply="${activePly}"]`);
+        if (activeEl) {
+          activeEl.addClass("active");
+          activeEl.setAttribute("aria-current", "step");
+          activeEl.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+        }
+      }
+    }
+  }
+
   private syncLearning(): void {
     if (this.puzzles?.isOpen) return;
     this.review?.sync(this.controller.chess, this.controller.humanColor, this.controller.isGameOver,
       this.reviewPly, this.variation);
     const practice = !!this.review?.isPracticing;
     this.contentEl.toggleClass("chess-practicing", practice);
+    this.syncMoveHistory();
     if (!practice) {
       this.analysis?.sync(this.controller.chess, this.viewedChess, this.viewedLastMove, this.reviewPly,
         this.variation, this.flipped, this.controller.humanColor);
@@ -453,6 +672,31 @@ export class ChessView extends ItemView {
     if (next !== this.plugin.settings.difficulty) void this.plugin.setDifficulty(next);
   }
 
+  jumpToPly(target: number | null): void {
+    if (this.puzzles?.isOpen || this.review?.isPracticing) return;
+    const total = this.controller.historyLength;
+    if (total === 0) return;
+    const normalized = target === null || target >= total ? null : Math.max(0, Math.trunc(target));
+    const nextEffective = normalized ?? total;
+    const currentEffective = this.reviewPly ?? total;
+    if (this.variation.length === 0 && nextEffective === currentEffective) return;
+    const delta = nextEffective - currentEffective;
+    const previousMove = this.viewedLastMove;
+    const wasVariation = this.variation.length > 0;
+    this.variation = [];
+    this.reviewGame = this.controller.chess;
+    this.reviewPly = normalized;
+    this.selected = null;
+    this.legalTargets.clear();
+    this.clearAnnotations();
+    this.finishDrag();
+    const interrupted = this.render();
+    if (!wasVariation && Math.abs(delta) === 1) {
+      const move = delta < 0 ? previousMove : this.viewedLastMove;
+      if (move) void animateMove(this.boardEl, move, delta < 0 ? "backward" : "forward", interrupted);
+    }
+  }
+
   private stepHistory(step: 1 | -1): void {
     if (this.puzzles?.isOpen || this.review?.isPracticing) return;
     const total = this.controller.historyLength;
@@ -467,6 +711,7 @@ export class ChessView extends ItemView {
     this.reviewPly = target === total ? null : target;
     this.selected = null;
     this.legalTargets.clear();
+    this.clearAnnotations();
     this.finishDrag();
     const interrupted = this.render();
     const move = step < 0 ? previousMove : this.viewedLastMove;
@@ -507,6 +752,7 @@ export class ChessView extends ItemView {
 
   async onClose() {
     const liveBoardOpen = !this.gamePaneBeforePuzzles;
+    this.cancelPuzzleReply();
     puzzlePanes.delete(this);
     this.puzzles?.dispose();
     this.puzzles = null;
@@ -521,6 +767,7 @@ export class ChessView extends ItemView {
     this.contentEl.removeEventListener("keydown", this.handleViewKeyDown);
     this.finishPromotion?.(undefined);
     this.finishDrag();
+    this.finishAnnotationDrag();
     this.sounds.close();
     this.boardResize?.disconnect();
     this.boardResize = null;
@@ -541,6 +788,7 @@ export class ChessView extends ItemView {
    * producing a synthesised click after the fact.
    */
   private get canPlayOnBoard(): boolean {
+    if (this.puzzleMidState) return false;
     if (this.puzzles?.isOpen) return this.puzzles.canAttempt;
     return this.review?.isPracticing ? this.review.canAttempt : this.reviewPly === null && this.controller.isHumanTurn;
   }
@@ -550,21 +798,29 @@ export class ChessView extends ItemView {
   }
 
   private get inputPosition(): Chess {
+    if (this.puzzleMidState) return this.puzzleMidState.chess;
     if (this.puzzles?.position) return this.puzzles.position;
     return this.review?.isPracticing ? this.viewedChess : this.controller.chess;
   }
 
   private handlePointerDown = (event: PointerEvent): void => {
+    const cell = (event.target as HTMLElement).closest<HTMLElement>(".chess-bot-square");
+    const square = cell?.dataset.square as Square | undefined;
     if (event.button === 2) {
+      if (this.drag || !cell || !square || !this.boardEl.contains(cell)) return;
       event.preventDefault();
-      this.stepHistory(-1);
+      this.annotationDrag = { from: square, pointerId: event.pointerId };
+      this.doc.addEventListener("pointerup", this.handleAnnotationUp);
+      this.doc.addEventListener("pointercancel", this.handleAnnotationCancel);
       return;
     }
     if (event.button !== 0 || this.drag) return;
 
-    const cell = (event.target as HTMLElement).closest<HTMLElement>(".chess-bot-square");
-    const square = cell?.dataset.square as Square | undefined;
     if (!cell || !square || !this.boardEl.contains(cell)) return;
+    if (this.markedSquares.size > 0 || this.markedArrows.size > 0) {
+      this.clearAnnotations();
+      this.paintAnnotations();
+    }
     this.keyboardSquare = square;
     if (this.reviewPly !== null && !this.puzzles?.isOpen && !this.review?.isPracticing) {
       event.preventDefault();
@@ -620,6 +876,7 @@ export class ChessView extends ItemView {
       }
       this.selected = null;
       this.legalTargets.clear();
+      this.clearAnnotations();
       this.render();
       return;
     } else return;
@@ -729,6 +986,94 @@ export class ChessView extends ItemView {
     return (cell.dataset.square as Square | undefined) ?? null;
   }
 
+  private handleAnnotationUp = (event: PointerEvent): void => {
+    const gesture = this.annotationDrag;
+    if (!gesture || event.pointerId !== gesture.pointerId) return;
+    const to = this.squareUnderPointer(event.clientX, event.clientY);
+    this.finishAnnotationDrag();
+    if (!to) return;
+    if (to === gesture.from) {
+      if (this.markedSquares.has(to)) this.markedSquares.delete(to);
+      else this.markedSquares.add(to);
+    } else {
+      const key = `${gesture.from}-${to}`;
+      if (this.markedArrows.has(key)) this.markedArrows.delete(key);
+      else this.markedArrows.set(key, { from: gesture.from, to });
+    }
+    this.paintAnnotations();
+  };
+
+  private handleAnnotationCancel = (event: PointerEvent): void => {
+    if (event.pointerId !== this.annotationDrag?.pointerId) return;
+    this.finishAnnotationDrag();
+  };
+
+  private finishAnnotationDrag(): void {
+    if (!this.annotationDrag) return;
+    this.doc.removeEventListener("pointerup", this.handleAnnotationUp);
+    this.doc.removeEventListener("pointercancel", this.handleAnnotationCancel);
+    this.annotationDrag = null;
+  }
+
+  clearAnnotations(): void {
+    this.markedSquares.clear();
+    this.markedArrows.clear();
+  }
+
+  private paintAnnotations(): void {
+    if (!this.boardEl?.querySelectorAll) return;
+    for (const el of Array.from(this.boardEl.querySelectorAll<HTMLElement>(".chess-user-marked"))) {
+      el.removeClass("chess-user-marked");
+    }
+    this.boardEl.querySelector(".chess-user-arrows")?.remove();
+    for (const sq of this.markedSquares) {
+      this.boardEl.querySelector<HTMLElement>(`[data-square="${sq}"]`)?.addClass("chess-user-marked");
+    }
+    if (this.markedArrows.size === 0 || !this.boardEl.createSvg) return;
+    const sample = this.boardEl.querySelector<HTMLElement>(".chess-bot-square");
+    const cell = sample?.offsetWidth ?? 0;
+    if (cell <= 0) return;
+    const svg = this.boardEl.createSvg("svg", { cls: "chess-user-arrows" });
+    svg.setAttribute("viewBox", `0 0 ${this.boardEl.clientWidth} ${this.boardEl.clientHeight}`);
+    svg.setAttribute("preserveAspectRatio", "none");
+    const centre = (el: HTMLElement) => ({
+      x: el.offsetLeft + el.offsetWidth / 2,
+      y: el.offsetTop + el.offsetHeight / 2
+    });
+    for (const { from, to } of this.markedArrows.values()) {
+      const fromEl = this.boardEl.querySelector<HTMLElement>(`[data-square="${from}"]`);
+      const toEl = this.boardEl.querySelector<HTMLElement>(`[data-square="${to}"]`);
+      if (!fromEl || !toEl) continue;
+      const start = centre(fromEl);
+      const end = centre(toEl);
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      if (length === 0) continue;
+      const ux = (end.x - start.x) / length;
+      const uy = (end.y - start.y) / length;
+      const tipX = end.x - ux * cell * 0.22;
+      const tipY = end.y - uy * cell * 0.22;
+      const head = cell * 0.27;
+      const halfHead = cell * 0.16;
+      const baseX = tipX - ux * head;
+      const baseY = tipY - uy * head;
+      svg.createSvg("line", {
+        attr: {
+          x1: start.x, y1: start.y, x2: baseX, y2: baseY,
+          "stroke-width": cell * 0.11, "stroke-linecap": "round"
+        }
+      });
+      svg.createSvg("polygon", {
+        attr: {
+          points: [
+            `${tipX},${tipY}`,
+            `${baseX - uy * halfHead},${baseY + ux * halfHead}`,
+            `${baseX + uy * halfHead},${baseY - ux * halfHead}`
+          ].join(" ")
+        }
+      });
+    }
+  }
+
   private finishDrag(): void {
     this.doc.removeEventListener("pointermove", this.handlePointerMove);
     this.doc.removeEventListener("pointerup", this.handlePointerUp);
@@ -768,6 +1113,7 @@ export class ChessView extends ItemView {
     const humanColor: PlayerColor = pref === "random" ? (Math.random() < 0.5 ? "w" : "b") : pref;
     this.selected = null;
     this.legalTargets.clear();
+    this.clearAnnotations();
     this.controller.newGame(
       humanColor,
       this.plugin.timeControlMs,
@@ -862,11 +1208,21 @@ export class ChessView extends ItemView {
       this.legalTargets.clear();
       if (puzzle || drill) {
         const attempt = candidates.find(m => m.to === square && m.promotion === promotion);
-        if (attempt && puzzle) puzzle.tryMove(attempt);
-        else if (attempt && drill) {
+        if (attempt && puzzle) {
+          this.puzzleMoveSource = animate ? "click" : "drag";
+          try {
+            puzzle.tryMove(attempt);
+          } finally {
+            this.puzzleMoveSource = null;
+          }
+        } else if (attempt && drill) {
           drill.tryPracticeMove(attempt);
-          if (animate && !drill.canAttempt && this.variation[0] === attempt.san) {
-            void animateMove(this.boardEl, attempt);
+          const solved = !drill.canAttempt && this.variation[0] === attempt.san;
+          if (solved) {
+            this.sounds.playMove(attempt, new Chess(attempt.after).isCheck(), "win");
+            if (animate) void animateMove(this.boardEl, attempt);
+          } else {
+            this.sounds.play("undo");
           }
         }
         return;
@@ -1080,13 +1436,18 @@ export class ChessView extends ItemView {
     const puzzle = this.puzzles?.isOpen ? this.puzzles : null;
     const total = puzzle ? 0 : this.controller.historyLength;
     if (puzzle) {
-      this.viewedLastMove = puzzle.lastMove;
-      if (!puzzle.position) {
-        this.boardEl.empty();
-        this.updateStatus(total);
-        return interrupted;
+      if (this.puzzleMidState) {
+        this.viewedChess = this.puzzleMidState.chess;
+        this.viewedLastMove = this.puzzleMidState.lastMove;
+      } else {
+        this.viewedLastMove = puzzle.lastMove;
+        if (!puzzle.position) {
+          this.boardEl.empty();
+          this.updateStatus(total);
+          return interrupted;
+        }
+        this.viewedChess = puzzle.position;
       }
-      this.viewedChess = puzzle.position;
     } else this.selectGamePosition(total);
     const chess = this.viewedChess;
     this.boardEl.toggleClass("reviewing", !puzzle && this.reviewPly !== null);
@@ -1136,6 +1497,7 @@ export class ChessView extends ItemView {
     }
 
     this.drawBotMoveArrow();
+    this.paintAnnotations();
     if (!puzzle) {
       this.syncLearning();
       this.coach?.paint();
@@ -1257,6 +1619,7 @@ export class ChessView extends ItemView {
     if (chess.isStalemate()) return t("resStalemate");
     if (chess.isThreefoldRepetition()) return t("resRepetition");
     if (chess.isInsufficientMaterial()) return t("resInsufficient");
+    if (chess.isDrawByFiftyMoves()) return t("resFiftyMoves");
     if (chess.isDraw()) return t("resDraw");
     return statusText(chess, humanColor, thinking, resigned);
   }
@@ -1292,7 +1655,9 @@ export class ChessView extends ItemView {
 
     const human = this.controller.humanColor;
     const opponent = human === "w" ? "b" : "w";
-    const { [human]: humanPoints, [opponent]: botPoints } = this.materialPoints(this.viewedChess);
+    const { points, counts } = this.materialBreakdown(this.viewedChess);
+    const humanPoints = points[human];
+    const botPoints = points[opponent];
     const balance = humanPoints - botPoints;
     const material = balance > 0 ? `+${balance}` : String(balance).replace("-", "−");
     this.scoreValueEl.setText(balance === 0 ? t("scoreEven") : material);
@@ -1300,6 +1665,24 @@ export class ChessView extends ItemView {
     this.scoreEl.toggleClass("advantage", balance > 0);
     this.scoreEl.toggleClass("disadvantage", balance < 0);
 
+    if (this.scorePiecesEl) {
+      const leader: PlayerColor = balance >= 0 ? human : opponent;
+      const other: PlayerColor = leader === "w" ? "b" : "w";
+      const order: PieceSymbol[] = ["q", "r", "b", "n", "p"];
+      const surplus: PieceSymbol[] = [];
+      for (const type of order) {
+        const diff = counts[leader][type] - counts[other][type];
+        for (let i = 0; i < diff && surplus.length < 7; i++) surplus.push(type);
+      }
+      const key = surplus.length ? `${leader}:${surplus.join("")}` : "";
+      if (key !== this.lastScorePiecesKey) {
+        this.lastScorePiecesKey = key;
+        this.scorePiecesEl.empty();
+        for (const type of surplus) {
+          this.scorePiecesEl.appendChild(createPieceImage(type, leader, this.doc));
+        }
+      }
+    }
   }
 
   /**
@@ -1310,14 +1693,24 @@ export class ChessView extends ItemView {
    * quietly ignored promotions: a bot that queened a pawn left the balance
    * showing whatever it was before, so the pill said "even" in a lost position.
    */
-  private materialPoints(chess: Chess): Record<"w" | "b", number> {
+  private materialBreakdown(chess: Chess): {
+    points: Record<"w" | "b", number>;
+    counts: Record<"w" | "b", Record<PieceSymbol, number>>;
+  } {
     const values: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
     const points: Record<"w" | "b", number> = { w: 0, b: 0 };
+    const counts: Record<"w" | "b", Record<PieceSymbol, number>> = {
+      w: { p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 },
+      b: { p: 0, n: 0, b: 0, r: 0, q: 0, k: 0 }
+    };
     for (const row of chess.board()) {
       for (const cell of row) {
-        if (cell) points[cell.color] += values[cell.type];
+        if (cell) {
+          points[cell.color] += values[cell.type];
+          counts[cell.color][cell.type]++;
+        }
       }
     }
-    return points;
+    return { points, counts };
   }
 }

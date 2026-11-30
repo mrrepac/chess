@@ -12,6 +12,7 @@ const en = {
   ribbonOpen: "Open chess",
   cmdOpen: "Open the board",
   cmdOpenPuzzles: "Open chess puzzles",
+  cmdUndo: "Take back move",
   puzzleEntry: "Puzzles",
   puzzleBoard: "Puzzle board",
   puzzleFinished: "Puzzle finished",
@@ -55,10 +56,16 @@ const en = {
 
   // ——— toolbar ———
   tipRetry: "Ask the bot for its move again",
+  tipUndo: "Take back your last move",
   tipNewGame: "New game",
   tipNewGameEnter: "New game (Enter)",
   tipResign: "Resign",
   tipReviewFirst: "Return to the current position first",
+  movesTitle: "Moves",
+  tipFirstMove: "Start of game",
+  tipPrevMove: "Previous move",
+  tipNextMove: "Next move",
+  tipLivePosition: "Current position",
   levelPrefix: "Lv ",
   tipLevelCurrent: "This game is at level {current} of {max}",
   tipLevelNextSame: "A change applies to the next game",
@@ -76,7 +83,7 @@ const en = {
   replySeconds: "{seconds} s",
   replyOneAndHalf: "1.5 s",
   replyManual: "When I press the button",
-  statusReview: "Review: {ply} of {total} · right-click back, left-click forward",
+  statusReview: "Review: {ply} of {total}",
   scoreEven: "Even",
   tipMaterial: "Material on the board: you {human} — bot {bot}",
   tipClock: "Your time for this game{bonus}",
@@ -114,6 +121,7 @@ const en = {
   stStalemate: "Stalemate — a draw.",
   stRepetition: "A draw by repetition.",
   stInsufficient: "A draw — not enough material.",
+  stFiftyMoves: "A draw by the fifty-move rule.",
   stDraw: "A draw.",
   stThinking: "The bot is thinking…",
   stYourMove: "Your move",
@@ -128,6 +136,7 @@ const en = {
   resStalemate: "Draw · stalemate",
   resRepetition: "Draw · repetition",
   resInsufficient: "Draw · not enough material",
+  resFiftyMoves: "Draw · 50-move rule",
   resDraw: "Draw",
 
   // ——— why that move is not allowed ———
@@ -138,6 +147,7 @@ const en = {
   illGeometry: "That piece does not move like that.",
   illCastleBlocked: "The path for castling is blocked.",
   illCastleCheck: "You cannot castle out of check.",
+  illCastleThroughCheck: "The king cannot castle through an attacked square.",
   illCastleUnavailable: "Castling is not available right now.",
   illPathBlocked: "The piece's path is blocked.",
   illStillCheck: "This move does not answer the check.",
@@ -188,7 +198,7 @@ const en = {
   setAdaptiveDesc:
     "The level moves a step once the same result comes up several games in a row. A draw or "
     + "stalemate breaks the streak without moving the level. Stepping back through past positions "
-    + "with the mouse buttons does not change the result of a game.",
+    + "does not change the result of a game.",
   setThreshold: "Games in a row before the level moves",
   threshold1: "1 — the level changes after every game",
   threshold2: "2 — two wins in a row raise the level, two losses lower it",
@@ -241,6 +251,7 @@ const ru: typeof en = {
   ribbonOpen: "Открыть шахматы",
   cmdOpen: "Открыть доску",
   cmdOpenPuzzles: "Открыть шахматные задачи",
+  cmdUndo: "Отменить ход",
   puzzleEntry: "Задачи",
   puzzleBoard: "Доска задачи",
   puzzleFinished: "Задача завершена",
@@ -283,10 +294,16 @@ const ru: typeof en = {
   reviewVariation: "Вариант разбора · {moves}",
 
   tipRetry: "Повторить ход бота",
+  tipUndo: "Отменить последний ход",
   tipNewGame: "Новая партия",
   tipNewGameEnter: "Новая партия (Enter)",
   tipResign: "Сдаться",
   tipReviewFirst: "Сначала вернитесь к текущей позиции",
+  movesTitle: "Ходы",
+  tipFirstMove: "К началу партии",
+  tipPrevMove: "Предыдущий ход",
+  tipNextMove: "Следующий ход",
+  tipLivePosition: "К текущей позиции",
   levelPrefix: "Ур ",
   tipLevelCurrent: "Уровень этой партии: {current} из {max}",
   tipLevelNextSame: "Изменение применится к следующей партии",
@@ -304,7 +321,7 @@ const ru: typeof en = {
   replySeconds: "{seconds} с",
   replyOneAndHalf: "1,5 с",
   replyManual: "По кнопке",
-  statusReview: "Просмотр: {ply} из {total} · ПКМ назад, ЛКМ вперёд",
+  statusReview: "Просмотр: {ply} из {total}",
   scoreEven: "Ровно",
   tipMaterial: "Материал на доске: вы {human} — {bot} бот",
   tipClock: "Ваше время на партию{bonus}",
@@ -339,6 +356,7 @@ const ru: typeof en = {
   stStalemate: "Пат — ничья.",
   stRepetition: "Ничья — повторение позиции.",
   stInsufficient: "Ничья — недостаточно материала.",
+  stFiftyMoves: "Ничья по правилу 50 ходов.",
   stDraw: "Ничья.",
   stThinking: "Бот думает…",
   stYourMove: "Ваш ход",
@@ -352,6 +370,7 @@ const ru: typeof en = {
   resStalemate: "Ничья · пат",
   resRepetition: "Ничья · повторение",
   resInsufficient: "Ничья · мало материала",
+  resFiftyMoves: "Ничья · 50 ходов",
   resDraw: "Ничья",
 
   illNoPiece: "На исходном поле нет фигуры.",
@@ -361,6 +380,7 @@ const ru: typeof en = {
   illGeometry: "Так эта фигура не ходит.",
   illCastleBlocked: "Путь для рокировки перекрыт.",
   illCastleCheck: "Нельзя рокироваться из-под шаха.",
+  illCastleThroughCheck: "Король не может рокироваться через битое поле.",
   illCastleUnavailable: "Рокировка сейчас недоступна.",
   illPathBlocked: "Путь фигуры перекрыт.",
   illStillCheck: "Этот ход не защищает от шаха.",
@@ -407,7 +427,7 @@ const ru: typeof en = {
   setAdaptiveDesc:
     "Уровень двигается на единицу, когда один и тот же результат повторяется подряд. "
     + "Ничья и пат серию прерывают, но уровень не меняют. Просмотр прошлых позиций "
-    + "правой и левой кнопками мыши не изменяет результат партии.",
+    + "не изменяет результат партии.",
   setThreshold: "Партий подряд для смены уровня",
   threshold1: "1 — уровень меняется после каждой партии",
   threshold2: "2 — две победы подряд поднимают уровень, два поражения опускают",

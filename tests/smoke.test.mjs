@@ -87,6 +87,7 @@ export default async function run() {
   s.check("adds a ribbon icon", ribbonAdded);
   s.check("adds a settings tab", settingTabAdded);
   s.check("registers the open-board command", commands.some(c => c.id === "open-board"));
+  s.check("registers the undo-move command", commands.some(c => c.id === "undo-move"));
   s.check("the puzzle command opens the puzzle board directly", async () => {
     const command = commands.find(c => c.id === "open-puzzles");
     let requested = false;
@@ -163,6 +164,19 @@ export default async function run() {
       JSON.stringify(p.controller.serialize()) === JSON.stringify(original));
     const fresh = await bootWith({});
     s.check("existing vaults start with an empty puzzle record", fresh.settings.solvedPuzzles.length === 0);
+
+    const withFailed = await bootWith({ failedPuzzles: ["00sHx", null, "00sHx", "bad!"] });
+    let savedFailed;
+    withFailed.saveData = async data => { savedFailed = JSON.parse(JSON.stringify(data)); };
+    withFailed.markPuzzleFailed("00sJ9");
+    withFailed.markPuzzleFailed("00sJ9");
+    await withFailed.pendingSave;
+    s.check("failed puzzle IDs are sanitized and deduplicated",
+      savedFailed.failedPuzzles.join(" ") === "00sHx 00sJ9");
+    withFailed.markPuzzleSolved("00sHx");
+    await withFailed.pendingSave;
+    s.check("solving a failed puzzle removes it from the failed list",
+      savedFailed.failedPuzzles.join(" ") === "00sJ9");
   }
 
   {

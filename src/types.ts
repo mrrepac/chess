@@ -100,6 +100,7 @@ export interface ChessBotSettings {
   /** Wins, losses and draws per level, over every game ever finished. */
   levelStats: LevelStats;
   solvedPuzzles: string[];
+  failedPuzzles: string[];
   puzzleSeries: PuzzleSeriesState;
   savedGame: SavedGame | null;
 }
@@ -120,6 +121,7 @@ export const DEFAULT_SETTINGS: ChessBotSettings = {
   resultStreak: 0,
   levelStats: {},
   solvedPuzzles: [],
+  failedPuzzles: [],
   puzzleSeries: { active: null, history: [] },
   savedGame: null
 };
@@ -232,12 +234,12 @@ export const DIFFICULTY_PROFILES: Record<Difficulty, DifficultyProfile> = {
   2: { depth: 1, timeBudgetMs: 250, quiescence: false, topN: 4, blunderChance: 0.25, blunderPoolFraction: 0.5, openingBook: false },
   3: { depth: 2, timeBudgetMs: 400, quiescence: false, topN: 3, blunderChance: 0.15, blunderPoolFraction: 0.4, openingBook: false },
   4: { depth: 2, timeBudgetMs: 700, quiescence: true, topN: 3, blunderChance: 0.08, blunderPoolFraction: 0.35, openingBook: false },
-  5: { depth: 2, timeBudgetMs: 1000, quiescence: true, topN: 2, blunderChance: 0.04, blunderPoolFraction: 0.3, openingBook: true },
-  6: { depth: 3, timeBudgetMs: 1500, quiescence: true, topN: 2, blunderChance: 0.02, blunderPoolFraction: 0.25, openingBook: true },
+  5: { depth: 2, timeBudgetMs: 900, quiescence: true, topN: 3, blunderChance: 0.06, blunderPoolFraction: 0.32, openingBook: true },
+  6: { depth: 3, timeBudgetMs: 1500, quiescence: true, topN: 2, blunderChance: 0.03, blunderPoolFraction: 0.25, openingBook: true },
   7: { depth: 3, timeBudgetMs: 1200, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true },
   8: { depth: 4, timeBudgetMs: 2000, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true },
-  9: { depth: 4, timeBudgetMs: 3000, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true },
-  10: { depth: 5, timeBudgetMs: 4000, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true }
+  9: { depth: 5, timeBudgetMs: 3000, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true },
+  10: { depth: 6, timeBudgetMs: 4000, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true }
 };
 
 export interface MoveRequest {

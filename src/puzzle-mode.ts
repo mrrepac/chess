@@ -1,14 +1,22 @@
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from "chess.js";
 import { moment } from "obsidian";
-import { PUZZLES, PUZZLE_THEMES, type ChessPuzzle } from "./puzzle-catalog";
-import { getSeriesPuzzle, isSeriesPuzzleFinished, SERIES_POINTS, seriesPointsThrough, seriesTier,
+import { getPuzzles, PUZZLE_THEMES, type ChessPuzzle } from "./puzzle-catalog";
+import { findForcedMateReply, getSeriesPuzzle, isSeriesPuzzleFinished, puzzleContinuation, SERIES_POINTS, seriesPointsThrough, seriesTier,
   type PuzzleSeriesAction, type PuzzleSeriesPort, type PuzzleSeriesRun, type PuzzleSeriesState } from "./puzzle-series";
+
+export interface PuzzleTransition {
+  player: Move | null;
+  reply: Move | null;
+  finished: boolean;
+  wrong: boolean;
+}
 
 const labels = {
   title: ["Puzzles", "Задачи"],
   close: ["Back to game", "К партии"],
   theme: ["Theme", "Тема"],
   allThemes: ["All themes", "Все темы"],
+  mistakesTheme: ["Mistakes to review", "Работа над ошибками"],
   difficulty: ["Difficulty", "Сложность"],
   allLevels: ["All levels", "Все уровни"],
   easy: ["Under 1200", "До 1200"],
@@ -79,7 +87,7 @@ export class PuzzleMode {
   private opened = false;
   private theme = "all";
   private level: Level = "all";
-  private pool: readonly ChessPuzzle[] = PUZZLES;
+  private pool: readonly ChessPuzzle[] | null = null;
   private repeating = false;
   private puzzle: ChessPuzzle | null = null;
   private board: Chess | null = null;
@@ -93,6 +101,7 @@ export class PuzzleMode {
   private justShown = false;
   private finished = false;
   private displayedSolvedCount = 0;
+  private displayedFailedCount = 0;
   private seriesMode: boolean;
   private seriesState: PuzzleSeriesState | null = null;
   private seriesBoard: Chess | null = null;
@@ -100,15 +109,28 @@ export class PuzzleMode {
   private seriesPlayerMove: Move | null = null;
   private seriesHint: Square | null = null;
   private confirmRestart = false;
+  private transition: PuzzleTransition | null = null;
 
   constructor(private host: HTMLElement, private onChange: (external?: boolean) => void,
     private solvedIds: () => readonly string[], private markSolved: (id: string) => void,
-    private series?: PuzzleSeriesPort) {
+    private series?: PuzzleSeriesPort,
+    private failedIds: () => readonly string[] = () => [],
+    private markFailed: (id: string) => void = () => {}) {
     this.seriesMode = !!series;
     host.addClass("chess-game-review", "chess-puzzle-mode");
     host.setAttribute("role", "region");
     host.setAttribute("aria-label", t("title"));
     this.render();
+  }
+
+  private currentPool(): readonly ChessPuzzle[] {
+    return (this.pool ??= getPuzzles());
+  }
+
+  consumeTransition(): PuzzleTransition | null {
+    const next = this.transition;
+    this.transition = null;
+    return next;
   }
 
   get isOpen(): boolean { return this.opened; }
@@ -138,11 +160,13 @@ export class PuzzleMode {
     if (!this.opened) return;
     this.opened = false;
     this.confirmRestart = false;
+    this.transition = null;
     this.update();
   }
 
   dispose(): void {
     this.opened = false;
+    this.transition = null;
     this.host.hidden = true;
     this.host.empty();
   }
@@ -152,7 +176,13 @@ export class PuzzleMode {
     if (this.seriesMode) {
       const current = this.series!.read();
       if (this.syncSeries(current)) this.update(true);
-    } else if (this.solvedCount() !== this.displayedSolvedCount) this.render();
+    } else if (this.theme === "mistakes" && this.failedIds().length !== this.displayedFailedCount) {
+      this.rebuildFilteredPool();
+      if (!this.puzzle || !this.currentPool().some(p => p.id === this.puzzle!.id)) this.chooseNext();
+      this.update(true);
+    } else if (this.solvedCount() !== this.displayedSolvedCount || this.failedIds().length !== this.displayedFailedCount) {
+      this.render();
+    }
   }
 
   private prepareMode(): void {
@@ -187,13 +217,24 @@ export class PuzzleMode {
 
   private seriesAction(run: PuzzleSeriesRun, action: PuzzleSeriesAction): void {
     if (!this.opened || !this.seriesMode) return;
-    this.syncSeries(this.series!.act(run, action));
+    const prevPlayed = run.played.length;
+    const nextState = this.series!.act(run, action);
+    this.syncSeries(nextState);
+    const active = nextState.active;
+    if (active && active !== run && (action.kind === "play" || action.kind === "reveal")) {
+      if (active.played.length > prevPlayed && this.seriesPlayerMove) {
+        const reply = this.seriesLast !== this.seriesPlayerMove ? this.seriesLast : null;
+        this.transition = { player: this.seriesPlayerMove, reply, finished: isSeriesPuzzleFinished(active), wrong: false };
+      } else if (action.kind === "play" && active.wrong) {
+        this.transition = { player: null, reply: null, finished: false, wrong: true };
+      }
+    }
     this.update();
   }
 
   private solvedCount(): number {
     const solved = new Set(this.solvedIds());
-    return this.pool.filter(p => solved.has(p.id)).length;
+    return this.currentPool().filter(p => solved.has(p.id)).length;
   }
 
   private update(external = false): void {
@@ -201,30 +242,42 @@ export class PuzzleMode {
     this.render();
   }
 
+  private rebuildFilteredPool(): void {
+    const failed = this.theme === "mistakes" ? new Set(this.failedIds()) : null;
+    this.pool = getPuzzles().filter(p =>
+      (this.theme === "all" || (failed ? failed.has(p.id) : p.themes.includes(this.theme))) &&
+      (this.level === "all" || levelFor(p.rating) === this.level));
+  }
+
   private setFilters(theme: string, level: Level): void {
     this.theme = theme;
     this.level = level;
-    this.pool = PUZZLES.filter(p =>
-      (theme === "all" || p.themes.includes(theme)) && (level === "all" || levelFor(p.rating) === level));
+    this.rebuildFilteredPool();
     this.repeating = false;
     this.chooseNext();
     this.update();
   }
 
   private eligible(): readonly ChessPuzzle[] {
-    if (this.repeating) return this.pool;
+    const pool = this.currentPool();
+    if (this.repeating) return pool;
+    if (this.theme === "mistakes") {
+      const failed = new Set(this.failedIds());
+      return pool.filter(p => failed.has(p.id));
+    }
     const solved = new Set(this.solvedIds());
-    return this.pool.filter(p => !solved.has(p.id));
+    return pool.filter(p => !solved.has(p.id));
   }
 
   private chooseNext(): void {
     // Traverse the filtered catalogue in order, even when a just-solved puzzle
     // has dropped out of the eligible pool. Skipping wraps at the end.
+    const pool = this.currentPool();
     const available = new Set(this.eligible().map(p => p.id));
-    const current = this.pool.findIndex(p => p.id === this.puzzle?.id);
+    const current = pool.findIndex(p => p.id === this.puzzle?.id);
     let next: ChessPuzzle | null = null;
-    for (let offset = 1; offset <= this.pool.length && available.size; offset++) {
-      const candidate = this.pool[(current + offset) % this.pool.length];
+    for (let offset = 1; offset <= pool.length && available.size; offset++) {
+      const candidate = pool[(current + offset) % pool.length];
       if (available.has(candidate.id)) {
         next = candidate;
         break;
@@ -254,30 +307,56 @@ export class PuzzleMode {
       this.seriesAction(this.seriesState!.active!, { kind: "play", uci });
       return;
     }
-    const expected = this.puzzle!.moves[this.step];
-    if (uci !== expected && !move.san.endsWith("#")) {
-      this.attempt = move.san;
-    } else {
-      this.advance(uci, false);
+    const puzzle = this.puzzle!;
+    const line = puzzleContinuation(this.board!, puzzle, this.step, this.lastPlayer?.lan);
+    let altReply: string | null = null;
+    if (uci !== line[0] && !move.san.endsWith("#")) {
+      if (line.length >= 3) {
+        const probe = new Chess(this.board!.fen());
+        applyUci(probe, uci);
+        altReply = findForcedMateReply(probe);
+      }
+      if (!altReply) {
+        this.attempt = move.san;
+        this.markFailed(puzzle.id);
+        this.transition = { player: null, reply: null, finished: false, wrong: true };
+        this.update();
+        return;
+      }
     }
+    this.advance(uci, false, altReply);
     this.update();
   }
 
-  private advance(uci: string, reveal: boolean): void {
+  private advance(uci: string, reveal: boolean, altReply: string | null = null): void {
     const chess = this.board!;
     const puzzle = this.puzzle!;
-    this.last = applyUci(chess, uci);
-    this.lastPlayer = this.last;
+    if (reveal) this.markFailed(puzzle.id);
+    const playerMove = applyUci(chess, uci);
+    let replyMove: Move | null = null;
+    this.last = playerMove;
+    this.lastPlayer = playerMove;
     this.attempt = null;
     this.hint = null;
     this.justShown = reveal;
     this.assisted = this.assisted || reveal;
     this.step++;
-    if (!this.last.san.endsWith("#") && this.step < puzzle.moves.length) {
-      this.last = applyUci(chess, puzzle.moves[this.step++]);
+    if (altReply) {
+      replyMove = applyUci(chess, altReply);
+      this.last = replyMove;
+      this.step++;
+    } else if (!playerMove.san.endsWith("#") && this.step < puzzle.moves.length) {
+      replyMove = applyUci(chess, puzzle.moves[this.step++]);
+      this.last = replyMove;
     }
     this.finished = this.step >= puzzle.moves.length || chess.isCheckmate();
-    if (this.finished && !this.assisted && !this.solvedIds().includes(puzzle.id)) this.markSolved(puzzle.id);
+    this.transition = { player: playerMove, reply: replyMove, finished: this.finished, wrong: false };
+    if (this.finished && !this.assisted && (!this.solvedIds().includes(puzzle.id) || this.failedIds().includes(puzzle.id))) {
+      this.markSolved(puzzle.id);
+    }
+    if (this.finished && !this.assisted && this.theme === "mistakes") {
+      this.pool = this.currentPool().filter(p => p.id !== puzzle.id);
+    }
   }
 
   private button(parent: HTMLElement, key: string, label: Label, action: () => void): HTMLButtonElement {
@@ -332,19 +411,26 @@ export class PuzzleMode {
 
   private renderFree(filters: HTMLElement, overview: HTMLElement, play: HTMLElement): void {
     const locale = moment.locale() === "ru" ? "ru" : "en";
-    this.select(filters, "theme", this.theme, [["all", t("allThemes")], ...PUZZLE_THEMES.map(
-      theme => [theme.key, theme[locale]] as [string, string])], value => this.setFilters(value, this.level));
+    const pool = this.currentPool();
+    const failedCount = this.failedIds().length;
+    this.displayedFailedCount = failedCount;
+    const themeOptions: [string, string][] = [["all", t("allThemes")]];
+    if (failedCount > 0 || this.theme === "mistakes") {
+      themeOptions.push(["mistakes", `${t("mistakesTheme")} (${failedCount})`]);
+    }
+    for (const theme of PUZZLE_THEMES) themeOptions.push([theme.key, theme[locale]]);
+    this.select(filters, "theme", this.theme, themeOptions, value => this.setFilters(value, this.level));
     this.select(filters, "difficulty", this.level, [["all", t("allLevels")], ["easy", t("easy")],
       ["medium", t("medium")], ["hard", t("hard")]], value => this.setFilters(this.theme, value as Level));
 
     this.displayedSolvedCount = this.solvedCount();
-    const progress = `${t("progress")} · ${this.displayedSolvedCount} / ${this.pool.length}`;
+    const progress = `${t("progress")} · ${this.displayedSolvedCount} / ${pool.length}`;
     overview.createSpan({ cls: "chess-review-progress", text: this.puzzle
       ? `${progress} · ${t("rating")} ${this.puzzle.rating}` : progress });
     const feedback = play.createDiv({ cls: "chess-review-reason", attr: { role: "status" } });
     const actions = play.createDiv({ cls: "chess-review-summary" });
     if (this.puzzle) this.renderPuzzle(feedback, actions);
-    else if (this.pool.length) {
+    else if (pool.length) {
       feedback.setText(t("complete"));
       this.button(actions, "repeat", "repeat", () => this.repeat());
     } else {
@@ -404,8 +490,11 @@ export class PuzzleMode {
     } else {
       const hint = this.button(actions, "hint", "hint", () => {
         const state = this.series!.read();
-        if (state.active === run) this.seriesHint = puzzle.moves[run.played.length].slice(0, 2) as Square;
-        else this.syncSeries(state);
+        if (state.active === run) {
+          const step = run.played.length;
+          const line = puzzleContinuation(this.seriesBoard!, puzzle, step, run.played[step - 2]);
+          this.seriesHint = line.length ? line[0].slice(0, 2) as Square : null;
+        } else this.syncSeries(state);
         this.update();
       });
       hint.disabled = !!this.seriesHint;
@@ -453,11 +542,13 @@ export class PuzzleMode {
       if (this.attempt) feedback.createDiv({ text: `${this.attempt}. ${t("otherMove")}` });
       if (this.hint) feedback.createDiv({ text: `${t("source")} ${this.hint}.` });
       this.button(actions, "hint", "hint", () => {
-        this.hint = puzzle.moves[this.step].slice(0, 2) as Square;
+        const line = puzzleContinuation(this.board!, puzzle, this.step, this.lastPlayer?.lan);
+        this.hint = line.length ? line[0].slice(0, 2) as Square : null;
         this.update();
       }).disabled = !!this.hint;
       this.button(actions, "reveal", "reveal", () => {
-        this.advance(puzzle.moves[this.step], true);
+        const [next] = puzzleContinuation(this.board!, puzzle, this.step, this.lastPlayer?.lan);
+        if (next) this.advance(next, true);
         this.update();
       });
     }

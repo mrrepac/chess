@@ -676,12 +676,20 @@ export default async function run() {
     await flush();
     advance(2999);
     s.check("a completed book search waits the full interval after the grade is presented",
-      worker.terminated && c.pendingBotPresentation && c.thinking && c.historyLength === 1 &&
+      !worker.terminated && c.pendingBotPresentation && c.thinking && c.historyLength === 1 &&
       c.remainingHumanTimeMs === 60_000);
     advance(1);
     const played = await pending;
     s.check("the human clock resumes only when the graded reply is committed",
       played?.san === "e5" && !c.pendingBotPresentation && c.remainingHumanTimeMs === 60_000 && timers.size === 0);
+    c.applyHumanMove("g1", "f3");
+    const secondPending = c.requestBotMove();
+    const secondWorker = workers.at(-1);
+    secondWorker.onmessage({ data: { id: secondWorker.request.id, ok: true, from: "b8", to: "c6", evalCp: 0, depthReached: 1 } });
+    const secondPlayed = await secondPending;
+    c.dispose();
+    s.check("consecutive bot searches reuse the same worker instance until disposed",
+      secondWorker === worker && secondPlayed?.san === "Nc6" && worker.terminated);
   }
   {
     const { c, timers, advance, reply } = pacedBoard();

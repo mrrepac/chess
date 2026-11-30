@@ -6,7 +6,8 @@ export default async function run() {
   const s = suite("puzzle mode");
   const modules = { obsidian: { moment: { locale: () => "ru" } } };
   const { PuzzleMode } = load(await bundle("src/puzzle-mode.ts"), { modules });
-  const { PUZZLES } = load(await bundle("src/puzzle-catalog.ts"));
+  const { getPuzzles } = load(await bundle("src/puzzle-catalog.ts"));
+  const PUZZLES = getPuzzles();
   const { applySeriesAction, getSeriesPuzzle, isSeriesPuzzleFinished, restorePuzzleSeries, seriesPointsThrough } =
     load(await bundle("src/puzzle-series.ts"));
   const initial = new Chess().fen();
@@ -15,7 +16,7 @@ export default async function run() {
 
   // Isolate only the surrounding app DOM and vault settings. Click the panel's
   // real actions and submit verbose legal moves like the board does.
-  function mount(pool = [line, mate], solved = [], series) {
+  function mount(pool = [line, mate], solved = [], series, failed = []) {
     const elements = [];
     const writes = [];
     const root = {
@@ -32,7 +33,8 @@ export default async function run() {
     };
     const changes = [];
     const panel = new PuzzleMode(root, external => { changes.push(external); }, () => solved,
-      id => { writes.push(id); solved.push(id); }, series);
+      id => { writes.push(id); solved.push(id); const idx = failed.indexOf(id); if (idx >= 0) failed.splice(idx, 1); },
+      series, () => failed, id => { if (!failed.includes(id)) failed.push(id); });
     panel.pool = pool;
     const button = key => elements.find(el => el.dataset.puzzleKey === key);
     const byClass = cls => elements.find(el => el.cls?.split(" ").includes(cls));
@@ -48,7 +50,7 @@ export default async function run() {
     };
     const text = () => elements.filter(e => e.tag !== "option").map(e => e.text ?? "").join(" ");
     const play = san => panel.tryMove(new Chess(panel.position.fen()).move(san));
-    return { panel, root, click, choose, text, play, writes, solved, button, byClass, changes };
+    return { panel, root, click, choose, text, play, writes, solved, failed, button, byClass, changes };
   }
 
   function store(initialState) {
@@ -287,6 +289,53 @@ export default async function run() {
     const matches = PUZZLES.filter(p => p.fen === empty.panel.position.fen());
     assert.ok(matches.some(p => p.themes.includes("fork") &&
       (p.rating < 1200) === (fork.rating < 1200) && (p.rating >= 1600) === (fork.rating >= 1600)));
+    return true;
+  });
+
+  s.check("wrong moves and reveals populate the mistakes filter, and clean solves clear it; alternative mate-in-2 lines are accepted", () => {
+    const dualMate2 = {
+      id: "dual2",
+      rating: 1300,
+      themes: ["mateIn2"],
+      fen: "7k/6pp/3b4/8/8/8/6PP/3RR1K1 w - - 0 1",
+      moves: ["d1d8", "d6f8", "d8f8"]
+    };
+    const realPuzzle = PUZZLES.find(p => p.moves.length >= 3);
+    const ui = mount([dualMate2, realPuzzle]);
+    ui.panel.open();
+    assert.equal(ui.panel.position.fen(), dualMate2.fen);
+    ui.play("Re8+"); // alternative forced mate-in-2 instead of Rd8+
+    const step1 = ui.panel.consumeTransition();
+    assert.equal(step1?.player?.san, "Re8+");
+    assert.equal(step1?.reply?.san, "Bf8");
+    assert.deepEqual(ui.panel.position.history(), ["Re8+", "Bf8"]);
+    const review = mount([dualMate2]);
+    review.panel.open();
+    review.play("Re8+");
+    review.click("hint");
+    assert.equal(review.panel.hintSquare, "e8");
+    review.click("reveal");
+    assert.ok(review.panel.position.isCheckmate());
+    assert.deepEqual(review.writes, []);
+    ui.play("Rxf8#");
+    assert.equal(ui.panel.canAttempt, false);
+    assert.ok(ui.writes.includes("dual2"));
+
+    ui.click("next");
+    assert.equal(ui.panel.position.fen(), realPuzzle.fen);
+    const wrong = new Chess(realPuzzle.fen).moves({ verbose: true })
+      .find(m => m.lan !== realPuzzle.moves[0] && !m.san.endsWith("#"));
+    ui.panel.tryMove(wrong);
+    assert.deepEqual(ui.failed, [realPuzzle.id]);
+    assert.equal(ui.panel.consumeTransition()?.wrong, true);
+    ui.choose("theme", "mistakes");
+    assert.equal(ui.panel.position.fen(), realPuzzle.fen);
+    while (ui.panel.canAttempt) {
+      const uci = realPuzzle.moves[ui.panel.position.history().length];
+      const board = new Chess(ui.panel.position.fen());
+      ui.panel.tryMove(board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }));
+    }
+    assert.deepEqual(ui.failed, []);
     return true;
   });
   return s.report();

@@ -10,9 +10,23 @@ export interface ChessPuzzle {
 }
 
 type PuzzleRow = [string, string, string, number, string];
-export const PUZZLES: readonly ChessPuzzle[] = (rows as PuzzleRow[]).map(([id, fen, solution, rating, themes]) =>
-  ({ id, fen, moves: solution.split(" "), rating, themes: themes.split(" ") })
-);
+
+let catalog: readonly ChessPuzzle[] | null = null;
+let catalogById: Map<string, ChessPuzzle> | null = null;
+
+/** Built lazily on first puzzle access so vault startup does not map 10,000 rows. */
+export function getPuzzles(): readonly ChessPuzzle[] {
+  return (catalog ??= (rows as PuzzleRow[]).map(([id, fen, solution, rating, themes]) =>
+    ({ id, fen, moves: solution.split(" "), rating, themes: themes.split(" ") })
+  ));
+}
+
+export function getPuzzleById(id: string): ChessPuzzle | undefined {
+  if (!catalogById) {
+    catalogById = new Map(getPuzzles().map(p => [p.id, p]));
+  }
+  return catalogById.get(id);
+}
 
 export const PUZZLE_THEMES = [
   { key: "mateIn1", en: "Mate in one", ru: "Мат в один ход" },

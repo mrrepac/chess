@@ -1,5 +1,6 @@
 import { Chess, type Move, type PieceSymbol } from "chess.js";
-import { PUZZLES, type ChessPuzzle } from "./puzzle-catalog";
+import { asEngineBoard, toAlgebraic } from "./engine-board";
+import { getPuzzleById, getPuzzles, type ChessPuzzle } from "./puzzle-catalog";
 
 type Tier = "easy" | "medium" | "hard";
 const groups = [
@@ -47,13 +48,12 @@ export interface PuzzleSeriesPort {
   act(expected: PuzzleSeriesRun | null, action: PuzzleSeriesAction): PuzzleSeriesState;
 }
 
-const byId = new Map(PUZZLES.map(p => [p.id, p] as const));
 function ratingTier(puzzle: ChessPuzzle): Tier {
   return puzzle.rating < 1200 ? "easy" : puzzle.rating < 1600 ? "medium" : "hard";
 }
 
 export function getSeriesPuzzle(run: PuzzleSeriesRun): ChessPuzzle {
-  return byId.get(run.ids[run.index])!;
+  return getPuzzleById(run.ids[run.index])!;
 }
 
 export function isSeriesPuzzleFinished(run: PuzzleSeriesRun): boolean {
@@ -61,13 +61,55 @@ export function isSeriesPuzzleFinished(run: PuzzleSeriesRun): boolean {
   return run.played.length % 2 === 1;
 }
 
+/**
+ * Checks whether the position *after* a solver's candidate move forces mate on
+ * the very next move against every legal defence. Returns the deterministic
+ * first defender reply in UCI when proven, or null otherwise.
+ */
+export function findForcedMateReply(board: Chess): string | null {
+  if (board.isCheckmate() || board.isDraw()) return null;
+  const eb = asEngineBoard(board);
+  const replies = eb._moves({ legal: true });
+  if (replies.length === 0) return null;
+  for (const reply of replies) {
+    eb._makeMove(reply);
+    let mates = false;
+    try {
+      if (!board.isDraw()) {
+        for (const next of eb._moves({ legal: true })) {
+          eb._makeMove(next);
+          const isMate = board.isCheckmate();
+          eb._undoMove();
+          if (isMate) {
+            mates = true;
+            break;
+          }
+        }
+      }
+    } finally {
+      eb._undoMove();
+    }
+    if (!mates) return null;
+  }
+  const chosen = replies[0];
+  return `${toAlgebraic(chosen.from)}${toAlgebraic(chosen.to)}${chosen.promotion ?? ""}`;
+}
+
+/** An accepted alternative leaves a proven mate in one on the actual board. */
+export function puzzleContinuation(board: Chess, puzzle: ChessPuzzle, step: number, lastSolverMove?: string): readonly string[] {
+  if (step < 2 || lastSolverMove === puzzle.moves[step - 2]) return puzzle.moves.slice(step);
+  const mate = board.moves({ verbose: true }).find(move => move.san.endsWith("#"));
+  return mate ? [mate.lan] : [];
+}
+
 function newRun(previous: PuzzleSeriesRun | null, solvedIds: readonly string[]): PuzzleSeriesRun {
   const previousIds = new Set(previous?.ids);
   const solved = new Set(solvedIds);
+  const puzzles = getPuzzles();
   const ids: string[] = [];
   for (const group of groups) {
     const fresh: string[] = [], repeats: string[] = [];
-    for (const puzzle of PUZZLES) {
+    for (const puzzle of puzzles) {
       if (ratingTier(puzzle) !== group.tier || previousIds.has(puzzle.id)) continue;
       (solved.has(puzzle.id) ? repeats : fresh).push(puzzle.id);
     }
@@ -88,18 +130,25 @@ function moveUci(board: Chess, uci: string): Move {
 
 function play(run: PuzzleSeriesRun, submitted?: string): PuzzleSeriesRun {
   const puzzle = getSeriesPuzzle(run);
-  const expected = puzzle.moves[run.played.length];
-  const uci = submitted ?? expected;
   const board = new Chess(puzzle.fen);
   for (const prior of run.played) moveUci(board, prior);
+  const step = run.played.length;
+  const line = puzzleContinuation(board, puzzle, step, run.played[step - 2]);
+  const uci = submitted ?? line[0];
+  if (!uci) return run;
   if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) return run;
   let move: Move;
   try { move = moveUci(board, uci); } catch { return run; }
   if (move.lan !== uci) return run;
   const mate = board.isCheckmate();
-  if (uci !== expected && !mate) return { ...run, clean: false, wrong: move.san };
+  let altReply: string | null = null;
+  if (uci !== line[0] && !mate) {
+    if (line.length >= 3) altReply = findForcedMateReply(board);
+    if (!altReply) return { ...run, clean: false, wrong: move.san };
+  }
   const played = [...run.played, uci];
-  if (!mate && played.length < puzzle.moves.length) played.push(puzzle.moves[played.length]);
+  if (altReply) played.push(altReply);
+  else if (!mate && line.length > 1) played.push(line[1]);
   const reveal = submitted === undefined;
   return { ...run, played, wrong: null, clean: run.clean && !reveal,
     shown: run.shown || reveal, lastShown: reveal };
@@ -135,20 +184,35 @@ function validIds(value: unknown): value is string[] {
 
 function restoreRun(value: Partial<PuzzleSeriesRun> | null | undefined): PuzzleSeriesRun | null {
   if (!value || !validIds(value.ids) || !value.ids.every((id, i) => {
-    const puzzle = byId.get(id);
+    const puzzle = getPuzzleById(id);
     return puzzle && ratingTier(puzzle) === seriesTier(i);
   })) return null;
   const { index, played } = value;
   if (typeof index !== "number" || !Number.isInteger(index) || index < 0 || index >= value.ids.length ||
       !Array.isArray(played) || typeof value.clean !== "boolean" || typeof value.shown !== "boolean" ||
       typeof value.lastShown !== "boolean") return null;
-  const puzzle = byId.get(value.ids[index])!;
+  const puzzle = getPuzzleById(value.ids[index])!;
   if (played.length > puzzle.moves.length) return null;
   const board = new Chess(puzzle.fen);
   try {
-    for (const [i, uci] of played.entries()) {
+    for (let i = 0; i < played.length; i++) {
+      const uci = played[i];
       const move = moveUci(board, uci);
-      if (move.lan !== uci || (uci !== puzzle.moves[i] && !(i % 2 === 0 && board.isCheckmate()))) return null;
+      if (move.lan !== uci) return null;
+      if (uci !== puzzle.moves[i] && !(i % 2 === 0 && board.isCheckmate())) {
+        if (i % 2 === 0 && i + 1 < played.length && puzzle.moves.length - i >= 3 &&
+            findForcedMateReply(board) === played[i + 1]) {
+          const reply = moveUci(board, played[i + 1]);
+          if (reply.lan !== played[i + 1]) return null;
+          i++;
+          if (i + 1 < played.length) {
+            const ending = moveUci(board, played[++i]);
+            if (ending.lan !== played[i] || !board.isCheckmate() || i + 1 !== played.length) return null;
+          }
+          continue;
+        }
+        return null;
+      }
     }
   } catch { return null; }
   const finished = played.length === puzzle.moves.length || board.isCheckmate();

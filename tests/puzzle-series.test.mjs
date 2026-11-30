@@ -82,5 +82,31 @@ export default async function run() {
     assert.deepEqual(broken.history, validHistory);
     return true;
   });
+  s.check("resuming an alternative mate in two reveals a legal mate on the actual board", () => {
+    const state = start();
+    const entry = puzzle(state.active);
+    // Keep the tier-correct ID for save validation, with a known dual-solution position.
+    const original = { ...entry };
+    try {
+      Object.assign(entry, {
+        fen: "7k/6pp/3b4/8/8/8/6PP/3RR1K1 w - - 0 1",
+        moves: ["d1d8", "d6f8", "d8f8"]
+      });
+      const branch = restore(step(state, { kind: "play", uci: "e1e8" }));
+      assert.deepEqual(branch.active.played, ["e1e8", "d6f8"]);
+      assert.ok(branch.active.clean);
+      const wrong = step(branch, { kind: "play", uci: "g1h1" });
+      assert.deepEqual(wrong.active.played, branch.active.played);
+      assert.equal(wrong.active.clean, false);
+      const shown = restore(step(branch, { kind: "reveal" }));
+      assert.deepEqual(shown.active.played, ["e1e8", "d6f8", "e8f8"]);
+      assert.ok(finished(shown.active) && shown.active.shown && !shown.active.clean);
+      const solved = restore(step(branch, { kind: "play", uci: "e8f8" }));
+      assert.ok(finished(solved.active) && solved.active.clean);
+      return true;
+    } finally {
+      Object.assign(entry, original);
+    }
+  });
   return s.report();
 }

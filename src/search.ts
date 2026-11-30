@@ -10,6 +10,7 @@ export const PIECE_VALUE: Record<PieceSymbol, number> = { p: 100, n: 320, b: 330
 
 /** Quiescence can only extend this far past the root before it must stand pat. */
 const MAX_QUIESCENCE_PLY = 40;
+const MAX_SEARCH_PLY = 64;
 /** Deadline is polled every 512 nodes; at ~50 µs/node that is ~25 ms of slack. */
 const DEADLINE_POLL_MASK = 511;
 
@@ -19,6 +20,7 @@ interface ScoredMove {
   move: InternalMove;
   score: number;
   continuation?: InternalMove[];
+  exact?: boolean;
 }
 
 /*
@@ -44,6 +46,35 @@ const ttGenerations = new Uint16Array(TT_SIZE);
 /** Bumped per search so entries from an earlier one are ignored: draw scores
  *  depend on the game history, which differs between searches. */
 let ttGeneration = 0;
+
+// Quiet-move ordering tables: two killer moves per ply and a color/from/to
+// history table, all in flat typed arrays so search stays allocation-free.
+const killer1From = new Int16Array(MAX_SEARCH_PLY);
+const killer1To = new Int16Array(MAX_SEARCH_PLY);
+const killer2From = new Int16Array(MAX_SEARCH_PLY);
+const killer2To = new Int16Array(MAX_SEARCH_PLY);
+const historyScores = new Int32Array(2 * 128 * 128);
+
+function resetOrderingTables(): void {
+  killer1From.fill(-1);
+  killer1To.fill(-1);
+  killer2From.fill(-1);
+  killer2To.fill(-1);
+  // Decay rather than wipe so move-to-move searches in a persistent worker keep
+  // useful quiet preferences without letting old numbers overflow capture priority.
+  for (let i = 0; i < historyScores.length; i++) historyScores[i] >>= 2;
+}
+
+function recordQuietCutoff(move: InternalMove, color: 1 | -1, ply: number, depth: number): void {
+  if (ply < MAX_SEARCH_PLY && (killer1From[ply] !== move.from || killer1To[ply] !== move.to)) {
+    killer2From[ply] = killer1From[ply];
+    killer2To[ply] = killer1To[ply];
+    killer1From[ply] = move.from;
+    killer1To[ply] = move.to;
+  }
+  const idx = (color === 1 ? 0 : 16384) | (move.from << 7) | move.to;
+  historyScores[idx] = Math.min(70_000, historyScores[idx] + depth * depth);
+}
 
 function ttIndex(hash: bigint): number {
   return Number(hash & TT_MASK);
@@ -76,23 +107,31 @@ interface SearchContext {
 }
 
 /**
- * MVV-LVA: take the most valuable victim with the least valuable attacker, and
- * try promotions early. Good ordering is what makes alpha-beta cut at all.
+ * MVV-LVA for captures/promotions, followed by killer moves and history scores
+ * for quiet moves. Good ordering is what makes alpha-beta cut at all.
  */
-function moveScore(move: InternalMove): number {
-  let score = 0;
-  if (move.captured) score += PIECE_VALUE[move.captured] * 10 - PIECE_VALUE[move.piece];
-  if (move.promotion) score += PIECE_VALUE[move.promotion];
-  return score;
+function moveScore(move: InternalMove, color: 1 | -1 = 1, ply = -1): number {
+  if (move.captured || move.promotion) {
+    let score = 100_000;
+    if (move.captured) score += PIECE_VALUE[move.captured] * 10 - PIECE_VALUE[move.piece];
+    if (move.promotion) score += PIECE_VALUE[move.promotion];
+    return score;
+  }
+  if (ply >= 0 && ply < MAX_SEARCH_PLY) {
+    if (move.from === killer1From[ply] && move.to === killer1To[ply]) return 90_000;
+    if (move.from === killer2From[ply] && move.to === killer2To[ply]) return 80_000;
+  }
+  const idx = (color === 1 ? 0 : 16384) | (move.from << 7) | move.to;
+  return historyScores[idx];
 }
 
 /** `hashMove` — the move the table already liked here — is tried first; it is
  *  by far the cheapest way to get an early cutoff. */
-function orderMoves(moves: InternalMove[], hashFrom = -1, hashTo = -1): InternalMove[] {
+function orderMoves(moves: InternalMove[], hashFrom = -1, hashTo = -1, color: 1 | -1 = 1, ply = -1): InternalMove[] {
   return moves.sort((a, b) => {
     const aHash = a.from === hashFrom && a.to === hashTo ? 1_000_000 : 0;
     const bHash = b.from === hashFrom && b.to === hashTo ? 1_000_000 : 0;
-    return (bHash + moveScore(b)) - (aHash + moveScore(a));
+    return (bHash + moveScore(b, color, ply)) - (aHash + moveScore(a, color, ply));
   });
 }
 
@@ -209,7 +248,7 @@ function negamax(
   // measured 7-45% of the whole search depending on the position.
   if (depth === 0 && ctx.quiescence) return quiescence(ctx, alpha, beta, color, ply, pv);
 
-  const moves = orderMoves(ctx.board._moves({ legal: true }), hashFrom, hashTo);
+  const moves = orderMoves(ctx.board._moves({ legal: true }), hashFrom, hashTo, color, ply);
   if (moves.length === 0) {
     if (ctx.board.isCheck()) return -MATE_SCORE + ply;
     return 0; // stalemate
@@ -233,7 +272,10 @@ function negamax(
       if (pv) pv.splice(0, pv.length, move, ...(tail ?? []));
     }
     if (score > alpha) alpha = score;
-    if (alpha >= beta) break;
+    if (alpha >= beta) {
+      if (!move.captured && !move.promotion) recordQuietCutoff(move, color, ply, depth);
+      break;
+    }
   }
 
   // Depth-preferred replacement: a shallow entry never evicts a deeper one from
@@ -325,26 +367,90 @@ export function rankRootMoves(chess: Chess, profile: DifficultyProfile): { move:
   return ranked.map(({ move, score }) => ({ move: describeMove(move), score: color * score }));
 }
 
-/** The review searches every alternative with a full window and no random or
- * book moves. A fixed node budget keeps the result reproducible across devices.
- * Only complete iterations are used, including their original continuations. */
-export function analyzeRoot(chess: Chess) {
+export interface AnalyzedRootLine {
+  rawMove: InternalMove;
+  moves: SearchMove[];
+  score: number;
+  exact: boolean;
+}
+
+export interface RootAnalysis {
+  depth: number;
+  quiescence: boolean;
+  lines: AnalyzedRootLine[];
+}
+
+/** The review searches the top two lines with a full window (MultiPV = 2) and
+ * prunes inferior root moves with a narrow bound; any non-top move actually
+ * played is scored with a full window on demand via `ensureExactLine`. */
+export function analyzeRoot(chess: Chess): RootAnalysis {
   const profile: DifficultyProfile = {
-    depth: 3, quiescence: true, timeBudgetMs: Infinity, openingBook: false,
+    depth: 4, quiescence: true, timeBudgetMs: Infinity, openingBook: false,
     topN: 1, blunderChance: 0, blunderPoolFraction: 0
   };
-  let result = searchRoot(chess, profile, 6500);
+  let quiescence = true;
+  let result = searchRoot(chess, profile, 20000);
   if (result.depthReached === 0) {
     // A position with an unusually large capture tree still gets an exact
     // two-ply comparison and a legal reply for each candidate.
+    quiescence = false;
     result = searchRoot(chess, { ...profile, depth: 2, quiescence: false }, Infinity);
   }
   return {
     depth: result.depthReached,
-    lines: result.ranked.map(({ move, score, continuation }) => ({
-      moves: [move, ...(continuation ?? [])].map(describeMove), score
+    quiescence,
+    lines: result.ranked.map(({ move, score, continuation, exact }) => ({
+      rawMove: move,
+      moves: [move, ...(continuation ?? [])].map(describeMove),
+      score,
+      exact: exact ?? true
     }))
   };
+}
+
+/** Lazily upgrades a pruned root move to a full-window score and 3-ply PV at
+ *  the exact depth `analyzeRoot` reached. */
+export function ensureExactLine(chess: Chess, root: RootAnalysis, line: AnalyzedRootLine): void {
+  if (line.exact || root.depth <= 0) return;
+  const board = asEngineBoard(chess);
+  ttGeneration = (ttGeneration + 1) & 0xffff;
+  const repetitions = new Map(board._positionCount);
+  repetitions.set(board._hash, Math.max(1, repetitions.get(board._hash) ?? 0));
+  const ctx: SearchContext = {
+    board,
+    deadline: Infinity,
+    nodes: 0,
+    quiescence: root.quiescence,
+    nodeLimit: Infinity,
+    maxQuiescencePly: 7,
+    analyzing: true,
+    repetitions
+  };
+  const color: 1 | -1 = board.turn() === "w" ? 1 : -1;
+  const continuation: InternalMove[] = [];
+  makeMove(ctx, line.rawMove);
+  let score: number;
+  try {
+    score = -negamax(ctx, root.depth - 1, -Infinity, Infinity, (-color) as 1 | -1, 1, continuation);
+  } finally {
+    unmakeMove(ctx);
+  }
+  if (root.depth < 3 && score < MATE_SCORE - 3) {
+    ctx.nodes = 0;
+    ctx.nodeLimit = 10000;
+    try {
+      const mating = mateInTwo(ctx, line.rawMove);
+      if (mating) {
+        score = MATE_SCORE - 3;
+        continuation.splice(0, continuation.length, ...mating);
+      }
+    } catch (error) {
+      if (!(error instanceof SearchTimeout)) throw error;
+    }
+  }
+  line.score = score;
+  line.moves = [line.rawMove, ...continuation].map(describeMove);
+  line.exact = true;
 }
 
 /** A two-ply result cannot see a quiet mating finish at ply three. Check
@@ -385,10 +491,12 @@ function searchRoot(chess: Chess, profile: DifficultyProfile, analysisNodeLimit?
   color: 1 | -1;
 } {
   const board = asEngineBoard(chess);
-  const rootMoves = orderMoves(board._moves({ legal: true }));
-  if (rootMoves.length === 0) throw new Error("no legal moves in this position");
-
+  const color: 1 | -1 = board.turn() === "w" ? 1 : -1;
   ttGeneration = (ttGeneration + 1) & 0xffff;
+  resetOrderingTables();
+
+  const rootMoves = orderMoves(board._moves({ legal: true }), -1, -1, color, 0);
+  if (rootMoves.length === 0) throw new Error("no legal moves in this position");
 
   const repetitions = new Map(board._positionCount);
   // A board built straight from a FEN has no position history; make sure the
@@ -405,39 +513,65 @@ function searchRoot(chess: Chess, profile: DifficultyProfile, analysisNodeLimit?
     analyzing: analysisNodeLimit !== undefined,
     repetitions
   };
-  const color: 1 | -1 = board.turn() === "w" ? 1 : -1;
 
   /*
    * Levels that pick among several root moves need every root score to be
-   * exact, so each root move gets a full window. Narrowing alpha across the
-   * root (the usual optimisation) makes every move after the best one return a
-   * bound equal to the best score instead of its own value: the ranking goes
-   * flat, and "one of the top 3" silently degrades into "any move at all".
-   * Levels that always play the best move keep the narrow window and the depth
-   * it buys.
+   * exact, so each root move gets a full window. Analysis only needs the top
+   * two moves exact up front (MultiPV = 2), resolving any played lower move on
+   * demand. Levels that always play the best move keep a single narrow window.
    */
-  const needsExactRanking = ctx.analyzing || profile.topN > 1 || profile.blunderChance > 0;
+  const needsFullRanking = !ctx.analyzing && (profile.topN > 1 || profile.blunderChance > 0);
 
-  let ranked: ScoredMove[] = rootMoves.map(move => ({ move, score: 0 }));
+  let ranked: ScoredMove[] = rootMoves.map(move => ({ move, score: 0, exact: true }));
   let depthReached = 0;
 
   for (let depth = 1; depth <= profile.depth; depth++) {
     const scored: ScoredMove[] = [];
     try {
-      const ordered = [...ranked].sort((a, b) => b.score - a.score).map(sm => sm.move);
+      const ordered = [...ranked]
+        .sort((a, b) => b.score - a.score || Number(b.exact ?? true) - Number(a.exact ?? true))
+        .map(sm => sm.move);
       let rootAlpha = -Infinity;
-      for (const move of ordered) {
+      let best1 = -Infinity;
+      let best2 = -Infinity;
+      for (let i = 0; i < ordered.length; i++) {
+        const move = ordered[i];
         makeMove(ctx, move);
         let score: number;
-        const continuation: InternalMove[] | undefined = ctx.analyzing ? [] : undefined;
+        let continuation: InternalMove[] | undefined;
+        let exact = true;
         try {
-          const childBeta = needsExactRanking ? Infinity : -rootAlpha;
-          score = -negamax(ctx, depth - 1, -Infinity, childBeta, (-color) as 1 | -1, 1, continuation);
+          if (ctx.analyzing) {
+            if (depth === 1 || i < 2 || !Number.isFinite(best2)) {
+              continuation = [];
+              score = -negamax(ctx, depth - 1, -Infinity, Infinity, (-color) as 1 | -1, 1, continuation);
+            } else {
+              score = -negamax(ctx, depth - 1, -best2 - 1, -best2, (-color) as 1 | -1, 1);
+              if (score > best2) {
+                continuation = [];
+                score = -negamax(ctx, depth - 1, -Infinity, Infinity, (-color) as 1 | -1, 1, continuation);
+              } else {
+                exact = false;
+              }
+            }
+          } else {
+            const childBeta = needsFullRanking ? Infinity : -rootAlpha;
+            score = -negamax(ctx, depth - 1, -Infinity, childBeta, (-color) as 1 | -1, 1);
+            exact = needsFullRanking || i === 0 || score > rootAlpha;
+          }
         } finally {
           unmakeMove(ctx);
         }
-        scored.push({ move, score, continuation });
-        if (!needsExactRanking && score > rootAlpha) rootAlpha = score;
+        scored.push({ move, score, continuation, exact });
+        if (ctx.analyzing && exact) {
+          if (score >= best1) {
+            best2 = best1;
+            best1 = score;
+          } else if (score > best2) {
+            best2 = score;
+          }
+        }
+        if (!ctx.analyzing && !needsFullRanking && score > rootAlpha) rootAlpha = score;
       }
     } catch (e) {
       if (e instanceof SearchTimeout) break;
@@ -457,12 +591,13 @@ function searchRoot(chess: Chess, profile: DifficultyProfile, analysisNodeLimit?
         if (continuation) {
           entry.score = MATE_SCORE - 3;
           entry.continuation = continuation;
+          entry.exact = true;
         }
       }
     } catch (error) {
       if (!(error instanceof SearchTimeout)) throw error;
     }
   }
-  ranked.sort((a, b) => b.score - a.score);
+  ranked.sort((a, b) => b.score - a.score || Number(b.exact ?? true) - Number(a.exact ?? true));
   return { ranked, depthReached, color };
 }

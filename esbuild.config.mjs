@@ -33,6 +33,9 @@ const workerBuild = await esbuild.build({
   format: "iife",
   // chess.js uses BigInt literals (Zobrist hashing) internally, which need es2020+
   target: "es2020",
+  minifyWhitespace: prod,
+  minifySyntax: prod,
+  legalComments: "none",
   logLevel: "warning",
   write: false
 });

@@ -1,8 +1,8 @@
 import { Chess, type Move } from "chess.js";
 import { asEngineBoard } from "./engine-board";
 import { bookMoves } from "./opening-book";
-import { analyzeRoot, MATE_SCORE, PIECE_VALUE } from "./search";
-import type { SearchMove } from "./search";
+import { analyzeRoot, ensureExactLine, MATE_SCORE, PIECE_VALUE } from "./search";
+import type { RootAnalysis, SearchMove } from "./search";
 import type { MoveError } from "./types";
 
 export type MoveQuality = "brilliant" | "book" | "forced" | "onlyGood" | "great" | "miss" | "best" | "excellent" | "good" | "inaccuracy" | "mistake" | "blunder";
@@ -79,8 +79,9 @@ function classify(best: AnalysisLine, played: AnalysisLine, lossCp?: number): Mo
  * opponent must accept real material and the continuation must demonstrate
  * why giving it up works. A shallow positional bonus alone is insufficient. */
 function isBrilliant(move: Move, line: AnalysisLine, score: number, runnerUp: number): boolean {
+  const mates = score >= MATE_SCORE - 1000;
   if (move.piece === "p" || move.piece === "k" || line.san.length < 3 ||
-      score < 0 || score - runnerUp < 150 || runnerUp >= 300) return false;
+      score < 0 || score - runnerUp < 150 || runnerUp >= (mates ? 500 : 300)) return false;
   const offered = PIECE_VALUE[move.piece] - (move.captured ? PIECE_VALUE[move.captured] : 0);
   if (offered < 150) return false;
 
@@ -111,8 +112,6 @@ function isOnlyGood(score: number, runnerUp: number, depth: number): boolean {
   return depth >= 3 && runnerUp <= -400 && score - runnerUp >= 400;
 }
 
-type RootAnalysis = ReturnType<typeof analyzeRoot>;
-
 // Reviews visit adjacent roots in order. Keep a handful in this worker so
 // checking the previous move normally reuses the already completed search.
 // A FEN alone cannot distinguish histories with different repetition counts.
@@ -124,7 +123,7 @@ function rankedPosition(chess: Chess): RootAnalysis {
   const cached = recentRoots.get(key);
   if (cached) return cached;
   const root = analyzeRoot(chess);
-  if (recentRoots.size >= 4) recentRoots.delete(recentRoots.keys().next().value);
+  if (recentRoots.size >= 8) recentRoots.delete(recentRoots.keys().next().value);
   recentRoots.set(key, root);
   return root;
 }
@@ -147,6 +146,7 @@ function gradeOpportunity(chess: Chess, root: RootAnalysis, score: number, resul
     if (before.depth < 2) return;
     const actual = before.lines.find(line => matchesMove(line, previous));
     if (!actual) return;
+    ensureExactLine(chess, before, actual);
     // Both searches must see the chance. Negate the older scores so all
     // three refer to the player who is now replying.
     const prior = -before.lines[0].score;
@@ -180,6 +180,7 @@ export function analyzePosition(chess: Chess, playedSan?: string): PositionAnaly
   if (!playedMove) return { depth, best };
   const candidate = lines.find(line => matchesMove(line, playedMove));
   if (!candidate) throw new Error("Played move is not among the legal alternatives");
+  ensureExactLine(chess, root, candidate);
   const played = candidate === lines[0] ? best : describeLine(fen, candidate);
   const lossCp = best.scoreCp !== null && played.scoreCp !== null ? best.scoreCp - played.scoreCp : undefined;
   const result: PositionAnalysis = { depth, best, played, quality: classify(best, played, lossCp), lossCp };

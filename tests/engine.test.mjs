@@ -71,7 +71,7 @@ export default async function run() {
   // The reasons are localized, so the module now reaches for the app language.
   const enObsidian = { moment: { locale: () => "en" } };
   const ruObsidian = { moment: { locale: () => "ru" } };
-  const { illegalMoveReason } = load(rulesSrc, { modules: { obsidian: enObsidian } });
+  const { illegalMoveReason, statusText } = load(rulesSrc, { modules: { obsidian: enObsidian } });
 
   s.check("illegal moves explain blockers and king safety", () => {
     const opening = new Chess();
@@ -79,9 +79,20 @@ export default async function run() {
     const pawn = illegalMoveReason(opening, "e2", "f3");
     const pinned = new Chess("4r1k1/8/8/8/8/8/4R3/4K3 w - - 0 1");
     const exposesKing = illegalMoveReason(pinned, "e2", "f2");
+    const pinnedEp = new Chess("4k3/8/8/K2pP2r/8/8/8/8 w - d6 0 1");
+    const epExposesKing = illegalMoveReason(pinnedEp, "e5", "d6");
+    const b1Blocked = new Chess("rn2k2r/pppppppp/8/8/8/8/PPPPPPPP/RN2K2R w KQkq - 0 1");
+    const castleB1 = illegalMoveReason(b1Blocked, "e1", "c1");
+    const f1Attacked = new Chess("4k3/8/8/8/8/8/5r2/4K2R w K - 0 1");
+    const castleThroughCheck = illegalMoveReason(f1Attacked, "e1", "g1");
+    const fiftyMoves = new Chess("4k3/8/8/8/8/8/4R3/4K3 w - - 100 60");
     return blocked === "The piece's path is blocked."
       && pawn === "A pawn moves forward and captures diagonally."
-      && exposesKing === "The king would be left in check.";
+      && exposesKing === "The king would be left in check."
+      && epExposesKing === "The king would be left in check."
+      && castleB1 === "The path for castling is blocked."
+      && castleThroughCheck === "The king cannot castle through an attacked square."
+      && statusText(fiftyMoves, "w", false, false) === "A draw by the fifty-move rule.";
   });
 
   // The catalogue wants an English interface; the Russian one is what this
@@ -367,8 +378,8 @@ export default async function run() {
 
   s.check("only good can preserve a draw for either side and supplies the strongest alternative", () => {
     for (const [fen, played, other] of [
-      ["3qk3/8/8/8/8/8/8/3RK3 w - - 0 12", "Rxd8+", "Rc1"],
-      ["3rk3/8/8/8/8/8/8/3QK3 b - - 0 12", "Rxd1+", "Rc8"]
+      ["3qk3/8/8/8/8/8/8/3RK3 w - - 0 12", "Rxd8+", "Ke2"],
+      ["3rk3/8/8/8/8/8/8/3QK3 b - - 0 12", "Rxd1+", "Ke7"]
     ]) {
       const chess = new Chess(fen);
       const r = analyze(chess, played);
@@ -408,7 +419,7 @@ export default async function run() {
 
   s.check("excellent is close to best but distinguishable from best and good", () => {
     const chess = replay("e4 e5 Nf3 Nc6 Bc4 Nf6");
-    const excellent = analyze(chess, "d4");
+    const excellent = analyze(chess, "d3");
     return excellent.quality === "excellent" && excellent.lossCp === 20 &&
       analyze(chess, "Nc3").quality === "best" && analyze(new Chess(), "d3").quality === "good";
   });
@@ -416,7 +427,7 @@ export default async function run() {
   s.check("the same newly hanging queen produces a great reply or a missed chance", () => {
     const chess = replay("e4 e5 Nf3 Qh4");
     const great = analyze(chess, "Nxh4");
-    const missed = analyze(chess, "Nc3");
+    const missed = analyze(chess, "d3");
     if (great.quality !== "great" || missed.quality !== "miss" || great.best.san[0] !== "Nxh4" ||
         missed.opportunity.kind !== "advantage" || great.opportunity.previousSan !== "Qh4" ||
         JSON.stringify(great.opportunity) !== JSON.stringify(missed.opportunity)) return false;
@@ -429,7 +440,7 @@ export default async function run() {
   s.check("a fresh mating chance is graded for either color, from the correct previous ply", () => {
     for (const [moves, wins, misses, previous] of [
       ["f3 e5 g4", "Qh4#", "Nc6", "g4"],
-      ["e4 e5 Qh5 Nc6 Bc4 Nf6", "Qxf7#", "Bxf7+", "Nf6"]
+      ["e4 e5 Qh5 Nc6 Bc4 Nf6", "Qxf7#", "Qf3", "Nf6"]
     ]) {
       const chess = replay(moves);
       const great = analyze(chess, wins);
@@ -512,6 +523,25 @@ export default async function run() {
     const failure = worker.responses.pop();
     return !failure.ok && failure.id === 9 && Boolean(failure.error) && Boolean(analyze(chess).best);
   });
+
+  {
+    const { detectOpening } = load(bookSrc);
+    s.check("opening book identifies named openings in English and Russian", () => {
+      const ruy = replay("e4 e5 Nf3 Nc6 Bb5");
+      return detectOpening(ruy, "en")?.startsWith("Ruy Lopez") &&
+        detectOpening(ruy, "ru")?.startsWith("Испанская партия");
+    });
+
+    const evalSrc = await bundle("src/evaluation.ts");
+    const { evaluate } = load(evalSrc);
+    s.check("endgame evaluation rewards centralized kings and passed pawns", () => {
+      const centralKing = new Chess("4k3/8/8/3PK3/8/8/8/8 w - - 0 1");
+      const cornerKing = new Chess("4k3/8/8/3P4/8/8/8/7K w - - 0 1");
+      const passed = new Chess("4k3/8/3P4/8/8/8/8/4K3 w - - 0 1");
+      const blocked = new Chess("4k3/3p4/3P4/8/8/8/8/4K3 w - - 0 1");
+      return evaluate(centralKing) > evaluate(cornerKing) && evaluate(passed) > evaluate(blocked) + 100;
+    });
+  }
 
   return s.report();
 }

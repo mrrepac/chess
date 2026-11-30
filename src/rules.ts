@@ -1,5 +1,6 @@
 import { Chess, type Color, type Move, type Square } from "chess.js";
 import type { PlayerColor } from "./types";
+import { toAlgebraic } from "./engine-board";
 import { t } from "./i18n";
 
 export const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
@@ -41,12 +42,14 @@ export function illegalMoveReason(chess: Chess, from: Square, to: Square): strin
     case "p": {
       const direction = piece.color === "w" ? 1 : -1;
       const startRank = piece.color === "w" ? 2 : 7;
+      const rawEp = (chess as unknown as { _epSquare?: number })._epSquare;
+      const epSquare = typeof rawEp === "number" && rawEp >= 0 ? toAlgebraic(rawEp) : chess.fen().split(" ")[3];
       if (df === 0 && dr === direction && !target) geometry = true;
       else if (df === 0 && dr === direction * 2 && fromRank === startRank && !target) {
         const middle = `${from[0]}${fromRank + direction}` as Square;
         if (chess.get(middle)) return t("illPawnBlocked");
         geometry = true;
-      } else if (adf === 1 && dr === direction && target) geometry = true;
+      } else if (adf === 1 && dr === direction && (target || to === epSquare)) geometry = true;
       if (!geometry) return t("illPawnDiagonal");
       break;
     }
@@ -72,9 +75,18 @@ export function illegalMoveReason(chess: Chess, from: Square, to: Square): strin
 
   if (!geometry) return t("illGeometry");
   if (piece.type === "k" && adf === 2) {
+    const homeSquare = piece.color === "w" ? "e1" : "e8";
+    if (from !== homeSquare) return t("illCastleUnavailable");
     const middle = `${String.fromCharCode(97 + fromFile + Math.sign(df))}${fromRank}` as Square;
-    if (chess.get(middle)) return t("illCastleBlocked");
-    return chess.isCheck() ? t("illCastleCheck") : t("illCastleUnavailable");
+    if (target || chess.get(middle) || (df < 0 && chess.get(`b${fromRank}` as Square))) {
+      return t("illCastleBlocked");
+    }
+    if (chess.isCheck()) return t("illCastleCheck");
+    const rights = chess.getCastlingRights(piece.color);
+    if (!rights[df > 0 ? "k" : "q"]) return t("illCastleUnavailable");
+    const opponent: Color = piece.color === "w" ? "b" : "w";
+    if (chess.isAttacked(middle, opponent)) return t("illCastleThroughCheck");
+    return t("illKingExposed");
   }
   if (slides) {
     const fileStep = Math.sign(df);
@@ -102,6 +114,7 @@ export function statusText(chess: Chess, playerColor: PlayerColor, thinking: boo
   if (chess.isStalemate()) return t("stStalemate");
   if (chess.isThreefoldRepetition()) return t("stRepetition");
   if (chess.isInsufficientMaterial()) return t("stInsufficient");
+  if (chess.isDrawByFiftyMoves()) return t("stFiftyMoves");
   if (chess.isDraw()) return t("stDraw");
   if (thinking) return t("stThinking");
   const toMove = chess.turn() === playerColor ? t("stYourMove") : t("stBotMove");

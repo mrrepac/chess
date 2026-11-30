@@ -333,5 +333,38 @@ export default async function run() {
     return true;
   });
 
+  s.check("right-click marks squares and arrows, jumpToPly navigates history, and left-click clears annotations", () => {
+    const { view, chess, click } = board();
+    const doc = view.contentEl.doc;
+    const rightGesture = (from, to) => {
+      const fromCell = { dataset: { square: from } };
+      const toCell = { dataset: { square: to } };
+      doc.elementFromPoint = () => ({ closest: () => toCell });
+      view.handlePointerDown({
+        button: 2, pointerId: 2, isPrimary: true, clientX: 0, clientY: 0,
+        target: { closest: () => fromCell }, preventDefault() {}
+      });
+      doc.dispatchEvent(Object.assign(new Event("pointerup"), {
+        button: 2, pointerId: 2, isPrimary: true, clientX: 10, clientY: 10
+      }));
+    };
+    rightGesture("e4", "e4");
+    rightGesture("e2", "e4");
+    assert.ok(view.markedSquares.has("e4") && view.markedArrows.has("e2-e4"));
+    rightGesture("e4", "e4");
+    assert.ok(!view.markedSquares.has("e4") && view.markedArrows.has("e2-e4"));
+    click("e2");
+    assert.equal(view.markedArrows.size, 0);
+    click("e4");
+    assert.equal(chess.history().join(" "), "e4");
+    view.jumpToPly(0);
+    assert.equal(view.reviewPly, 0);
+    view.jumpToPly(null);
+    assert.equal(view.reviewPly, null);
+    assert.ok(view.undoMove());
+    assert.equal(chess.history().length, 0);
+    return true;
+  });
+
   return s.report();
 }

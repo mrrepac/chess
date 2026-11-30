@@ -27,9 +27,16 @@ export default class ChessBotPlugin extends Plugin {
       if (next !== previous) {
         this.settings.puzzleSeries = next;
         const run = next.active;
-        if (run && action.kind === "play" && isSeriesPuzzleFinished(run) && !run.shown) {
+        if (run) {
           const id = run.ids[run.index];
-          if (!this.settings.solvedPuzzles.includes(id)) this.settings.solvedPuzzles.push(id);
+          if (action.kind === "play" && isSeriesPuzzleFinished(run) && !run.shown && !run.wrong && run.clean) {
+            if (!this.settings.solvedPuzzles.includes(id)) this.settings.solvedPuzzles.push(id);
+            this.removeFailedPuzzle(id);
+          } else if (action.kind === "play" && isSeriesPuzzleFinished(run) && !run.shown) {
+            if (!this.settings.solvedPuzzles.includes(id)) this.settings.solvedPuzzles.push(id);
+          } else if (action.kind === "reveal" || (action.kind === "play" && run.wrong !== null)) {
+            if (!this.settings.failedPuzzles.includes(id)) this.settings.failedPuzzles.push(id);
+          }
         }
         // The run, clean finish and individual credit reach disk in one write.
         void this.saveSettings();
@@ -66,6 +73,19 @@ export default class ChessBotPlugin extends Plugin {
       name: t("cmdOpenPuzzles"),
       callback: () => this.activateView(true)
     });
+    this.addCommand({
+      id: "undo-move",
+      name: t("cmdUndo"),
+      checkCallback: (checking) => {
+        const leaf = this.app.workspace.activeLeaf?.view instanceof ChessView
+          ? this.app.workspace.activeLeaf
+          : this.app.workspace.getLeavesOfType(VIEW_TYPE_CHESS)[0];
+        const view = leaf?.view instanceof ChessView ? leaf.view : null;
+        if (!view || !view.canTriggerUndo()) return false;
+        if (!checking) view.undoMove();
+        return true;
+      }
+    });
 
     this.addSettingTab(new ChessSettingTab(this.app, this));
   }
@@ -94,9 +114,23 @@ export default class ChessBotPlugin extends Plugin {
     return this.settings.incrementSeconds * 1000;
   }
 
+  private removeFailedPuzzle(id: string): boolean {
+    const idx = this.settings.failedPuzzles.indexOf(id);
+    if (idx < 0) return false;
+    this.settings.failedPuzzles.splice(idx, 1);
+    return true;
+  }
+
   markPuzzleSolved(id: string): void {
-    if (this.settings.solvedPuzzles.includes(id)) return;
-    this.settings.solvedPuzzles.push(id);
+    const added = !this.settings.solvedPuzzles.includes(id);
+    if (added) this.settings.solvedPuzzles.push(id);
+    const cleared = this.removeFailedPuzzle(id);
+    if (added || cleared) void this.saveSettings();
+  }
+
+  markPuzzleFailed(id: string): void {
+    if (this.settings.failedPuzzles.includes(id)) return;
+    this.settings.failedPuzzles.push(id);
     void this.saveSettings();
   }
 
@@ -315,6 +349,10 @@ export default class ChessBotPlugin extends Plugin {
     const solved = this.settings.solvedPuzzles;
     this.settings.solvedPuzzles = Array.isArray(solved)
       ? [...new Set(solved.filter(id => typeof id === "string" && /^[a-zA-Z0-9]{5}$/.test(id)))]
+      : [];
+    const failed = this.settings.failedPuzzles;
+    this.settings.failedPuzzles = Array.isArray(failed)
+      ? [...new Set(failed.filter(id => typeof id === "string" && /^[a-zA-Z0-9]{5}$/.test(id)))]
       : [];
 
     if (!["w", "b", "random"].includes(this.settings.playerColor)) {
