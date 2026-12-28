@@ -30,6 +30,10 @@ export default async function run() {
   const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
   s.check("the board opts out of Obsidian's aria-label tooltips",
     /\.chess-bot-board\s*\{[^}]*--no-tooltip:\s*true/s.test(styles));
+  s.check("move history scrolls its own list instead of calling scrollIntoView on the whole pane",
+    !/\.scrollIntoView\b\s*(?:\?\.)?\s*\(/.test(viewSource) && /scrollHistoryItemIntoView/.test(viewSource));
+  s.check("mobile layout disables scroll anchoring and keeps constant phone bottom padding",
+    /overflow-anchor:\s*none/.test(styles) && !/margin-block-end:.*--navbar-height/.test(styles));
   s.check("closing a view dismisses a promotion picker mounted on document.body",
     /onClose\(\)[\s\S]*?this\.finishPromotion\?\.\(undefined\)/.test(viewSource));
 

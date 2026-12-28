@@ -9,8 +9,9 @@ import gameCoach from "./game-coach.test.mjs";
 import puzzleMode from "./puzzle-mode.test.mjs";
 import puzzleData from "./puzzle-data.test.mjs";
 import puzzleSeries from "./puzzle-series.test.mjs";
+import sound from "./sound.test.mjs";
 
-const suites = [engine, controller, boardInput, analysisClient, boardAnalysis, gameCoach, gameReview, puzzleData, puzzleSeries, puzzleMode, smoke];
+const suites = [engine, controller, boardInput, analysisClient, boardAnalysis, gameCoach, gameReview, puzzleData, puzzleSeries, puzzleMode, sound, smoke];
 
 let ok = true;
 for (const runSuite of suites) {

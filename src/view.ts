@@ -349,7 +349,7 @@ export class ChessView extends ItemView {
       this.transientHint = null;
       if (move && this.reviewPly === null) this.clearAnnotations();
       this.render();
-      this.boardEl.querySelector<HTMLElement>(`[data-square="${move.from}"]`)?.focus();
+      this.boardEl.querySelector<HTMLElement>(`[data-square="${move.from}"]`)?.focus({ preventScroll: true });
       void this.plugin.persistGame();
     });
     this.review = new GameReview(lessons.createDiv(), (ply, variation = []) => {
@@ -535,7 +535,7 @@ export class ChessView extends ItemView {
         const action = this.contentEl.querySelector<HTMLElement>(
           '[data-puzzle-key="next"], [data-puzzle-key="new-series"], [data-puzzle-key="repeat"], [data-puzzle-key="reset-filters"]'
         ) ?? this.contentEl.querySelector<HTMLElement>('[data-puzzle-key="close"]');
-        action?.focus();
+        action?.focus({ preventScroll: true });
       });
     }
   }
@@ -636,9 +636,22 @@ export class ChessView extends ItemView {
         if (activeEl) {
           activeEl.addClass("active");
           activeEl.setAttribute("aria-current", "step");
-          activeEl.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+          this.scrollHistoryItemIntoView(list, activeEl);
         }
       }
+    }
+  }
+
+  /** Scroll only the move-history box itself; Element.scrollIntoView also
+   *  scrolls outer containers (.chess-bot-view) and yanks the board on phones. */
+  private scrollHistoryItemIntoView(list: HTMLElement, item: HTMLElement): void {
+    const listRect = list.getBoundingClientRect?.();
+    const itemRect = item.getBoundingClientRect?.();
+    if (!listRect || !itemRect || listRect.height <= 0) return;
+    if (itemRect.top < listRect.top) {
+      list.scrollTop += itemRect.top - listRect.top;
+    } else if (itemRect.bottom > listRect.bottom) {
+      list.scrollTop += itemRect.bottom - listRect.bottom;
     }
   }
 
@@ -886,7 +899,7 @@ export class ChessView extends ItemView {
     this.keyboardSquare = destination.dataset.square as Square;
     cell.tabIndex = -1;
     destination.tabIndex = 0;
-    destination.focus();
+    destination.focus({ preventScroll: true });
   };
 
   /** Once the result is on the board, Enter deals the next game. Keep native

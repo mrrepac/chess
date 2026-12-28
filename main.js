@@ -5201,70 +5201,87 @@ function animateMove(board, move, direction = "forward", interrupted) {
 }
 
 // src/sound.ts
+var MASTER_GAIN = 0.56;
+var RESUME_WINDOW_MS = 180;
 var ChessSounds = class {
   constructor(volume) {
     this.volume = volume;
     this.context = null;
+    this.buffers = /* @__PURE__ */ new Map();
+    this.bufferSampleRate = 0;
+    this.moveVariant = 0;
     this.closed = false;
   }
   playMove(move, isCheck, outcome) {
-    if (outcome)
-      return this.play(outcome);
-    if (isCheck)
-      return this.play("check");
-    this.play(move.captured ? "capture" : "move");
+    const isCapture = Boolean(move.captured);
+    const isCastle = Boolean(move.flags && (move.flags.includes("k") || move.flags.includes("q")));
+    if (outcome) {
+      const landing = isCapture ? "capture" : isCastle ? "castle" : this.nextMoveKey();
+      this.emit([
+        { key: landing, delay: 0 },
+        { key: outcome, delay: isCastle ? 0.13 : 0.088 }
+      ]);
+      return;
+    }
+    if (isCheck) {
+      this.emit([{ key: isCapture ? "checkCapture" : "check", delay: 0 }]);
+      return;
+    }
+    if (isCastle) {
+      this.emit([{ key: "castle", delay: 0 }]);
+      return;
+    }
+    this.emit([{ key: isCapture ? "capture" : this.nextMoveKey(), delay: 0 }]);
   }
   play(kind) {
+    const key = kind === "move" ? this.nextMoveKey() : kind;
+    this.emit([{ key, delay: 0 }]);
+  }
+  close() {
+    this.closed = true;
+    this.buffers.clear();
+    if (this.context)
+      void this.context.close();
+    this.context = null;
+  }
+  nextMoveKey() {
+    const key = `move${this.moveVariant}`;
+    this.moveVariant = (this.moveVariant + 1) % 3;
+    return key;
+  }
+  emit(events) {
     const level = Math.max(0, Math.min(1, this.volume()));
     if (level <= 0)
       return;
     const audio = this.getContext();
     if (!audio)
       return;
-    if (audio.state === "suspended")
-      void audio.resume();
-    const now = audio.currentTime + 8e-3;
-    const gain = level * 0.32;
-    switch (kind) {
-      case "move":
-        this.woodTap(audio, now, 175, gain);
-        break;
-      case "capture":
-        this.woodTap(audio, now, 128, gain * 1.12);
-        this.tone(audio, now + 0.018, 92, 0.13, gain * 0.36, "sine", 68);
-        break;
-      case "check":
-        this.woodTap(audio, now, 150, gain * 0.75);
-        this.tone(audio, now + 0.025, 659.25, 0.24, gain * 0.34, "sine", 523.25);
-        this.tone(audio, now + 0.09, 987.77, 0.28, gain * 0.22, "sine", 783.99);
-        break;
-      case "start":
-        this.pluckChord(audio, now, [261.63, 329.63, 392], gain * 0.28, 0.06);
-        break;
-      case "undo":
-        this.tone(audio, now, 392, 0.12, gain * 0.22, "triangle", 293.66);
-        this.tone(audio, now + 0.055, 293.66, 0.15, gain * 0.18, "triangle", 220);
-        break;
-      case "win":
-        this.tone(audio, now, 261.63, 0.36, gain * 0.28, "sine", 329.63);
-        this.tone(audio, now + 0.1, 329.63, 0.4, gain * 0.26, "sine", 392);
-        this.pluckChord(audio, now + 0.21, [392, 493.88, 659.25], gain * 0.24, 0.04);
-        break;
-      case "loss":
-        this.tone(audio, now, 329.63, 0.42, gain * 0.22, "triangle", 293.66);
-        this.tone(audio, now + 0.11, 246.94, 0.48, gain * 0.2, "sine", 196);
-        this.tone(audio, now + 0.22, 164.81, 0.52, gain * 0.16, "sine", 146.83);
-        break;
-      case "draw":
-        this.pluckChord(audio, now, [220, 293.66, 329.63], gain * 0.2, 0.04);
-        break;
+    if (audio.state === "running") {
+      this.schedule(audio, events, level);
+      return;
     }
+    const requestedAt = Date.now();
+    void audio.resume().then(() => {
+      if (this.closed || this.context !== audio || audio.state !== "running")
+        return;
+      if (Date.now() - requestedAt > RESUME_WINDOW_MS)
+        return;
+      this.schedule(audio, events, level);
+    }, () => {
+    });
   }
-  close() {
-    this.closed = true;
-    if (this.context)
-      void this.context.close();
-    this.context = null;
+  schedule(audio, events, level) {
+    const base = audio.currentTime + 3e-3;
+    for (const event of events) {
+      const buffer = this.getBuffer(audio, event.key);
+      const source = audio.createBufferSource();
+      const gain = audio.createGain();
+      source.buffer = buffer;
+      gain.gain.setValueAtTime(level * MASTER_GAIN, base + event.delay);
+      source.connect(gain);
+      gain.connect(audio.destination);
+      source.start(base + event.delay);
+    }
   }
   /** Once closed, stay closed: a bot move can still land after the pane is gone,
    *  and re-creating a context there leaks one nobody will ever close. */
@@ -5274,42 +5291,320 @@ var ChessSounds = class {
     if (this.context)
       return this.context;
     try {
-      this.context = new window.AudioContext();
+      const Ctor = window.AudioContext ?? window.webkitAudioContext;
+      if (!Ctor)
+        return null;
+      this.context = new Ctor();
       return this.context;
     } catch {
       return null;
     }
   }
-  woodTap(audio, at, frequency, level) {
-    this.tone(audio, at, frequency, 0.085, level, "triangle", frequency * 0.62);
-    this.tone(audio, at + 6e-3, frequency * 2.7, 0.045, level * 0.22, "sine", frequency * 1.4);
-  }
-  pluckChord(audio, at, notes, level, stagger) {
-    notes.forEach((note, index) => {
-      this.tone(audio, at + index * stagger, note, 0.42, level, "sine", note * 0.997);
-      this.tone(audio, at + index * stagger, note * 2, 0.22, level * 0.12, "triangle", note * 1.6);
-    });
-  }
-  tone(audio, at, frequency, duration, level, type, endFrequency = frequency) {
-    const oscillator = audio.createOscillator();
-    const envelope = audio.createGain();
-    const filter = audio.createBiquadFilter();
-    oscillator.type = type;
-    oscillator.frequency.setValueAtTime(frequency, at);
-    oscillator.frequency.exponentialRampToValueAtTime(Math.max(20, endFrequency), at + duration);
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(2400, at);
-    filter.frequency.exponentialRampToValueAtTime(900, at + duration);
-    envelope.gain.setValueAtTime(1e-4, at);
-    envelope.gain.exponentialRampToValueAtTime(Math.max(1e-4, level), at + 8e-3);
-    envelope.gain.exponentialRampToValueAtTime(1e-4, at + duration);
-    oscillator.connect(filter);
-    filter.connect(envelope);
-    envelope.connect(audio.destination);
-    oscillator.start(at);
-    oscillator.stop(at + duration + 0.02);
+  getBuffer(audio, key) {
+    if (this.bufferSampleRate !== audio.sampleRate) {
+      this.buffers.clear();
+      this.bufferSampleRate = audio.sampleRate;
+    }
+    const cached = this.buffers.get(key);
+    if (cached)
+      return cached;
+    const samples = synthesizeSound(key, audio.sampleRate);
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    this.buffers.set(key, buffer);
+    return buffer;
   }
 };
+function piecePlacement(at, gain, pitch, preDelay, seed) {
+  return [
+    // Subtle rim pre-contact just before the weighted base settles flat.
+    {
+      at,
+      gain: gain * 0.16,
+      attack: 35e-5,
+      pitchBend: 0.02,
+      clickFreq: 2180 * pitch,
+      clickQ: 1.3,
+      clickDecay: 17e-4,
+      clickAmp: 0.52,
+      seed,
+      modes: [
+        { freq: 645 * pitch, decay: 26e-4, amp: 0.44 },
+        { freq: 1350 * pitch, decay: 18e-4, amp: 0.3 }
+      ]
+    },
+    // Main weighted felt/boxwood base settling onto the wooden board plate.
+    {
+      at: at + preDelay,
+      gain,
+      attack: 45e-5,
+      pitchBend: 0.042,
+      clickFreq: 1860 * pitch,
+      clickQ: 1.15,
+      clickDecay: 24e-4,
+      clickAmp: 0.5,
+      seed: seed ^ 2654435769,
+      modes: [
+        { freq: 198 * pitch, decay: 0.0135, amp: 0.56 },
+        { freq: 344 * pitch, decay: 96e-4, amp: 0.42 },
+        { freq: 518 * pitch, decay: 68e-4, amp: 0.48 },
+        { freq: 990 * pitch, decay: 41e-4, amp: 0.29 },
+        { freq: 1810 * pitch, decay: 21e-4, amp: 0.15 }
+      ]
+    }
+  ];
+}
+function pieceCollisionClack(at, gain, seed) {
+  return {
+    at,
+    gain,
+    attack: 3e-4,
+    pitchBend: 0.025,
+    clickFreq: 2580,
+    clickQ: 1.35,
+    clickDecay: 2e-3,
+    clickAmp: 0.68,
+    seed,
+    modes: [
+      { freq: 690, decay: 42e-4, amp: 0.54 },
+      { freq: 1310, decay: 3e-3, amp: 0.45 },
+      { freq: 2390, decay: 18e-4, amp: 0.27 }
+    ]
+  };
+}
+function firmBoardImpact(at, gain, pitch, seed) {
+  return {
+    at,
+    gain,
+    attack: 4e-4,
+    pitchBend: 0.048,
+    clickFreq: 1980 * pitch,
+    clickQ: 1.1,
+    clickDecay: 26e-4,
+    clickAmp: 0.58,
+    seed,
+    modes: [
+      { freq: 182 * pitch, decay: 0.015, amp: 0.64 },
+      { freq: 324 * pitch, decay: 0.0105, amp: 0.48 },
+      { freq: 492 * pitch, decay: 74e-4, amp: 0.52 },
+      { freq: 950 * pitch, decay: 44e-4, amp: 0.34 },
+      { freq: 1860 * pitch, decay: 22e-4, amp: 0.18 }
+    ]
+  };
+}
+function hardwoodRap(at, gain, pitch, seed) {
+  return {
+    at,
+    gain,
+    attack: 32e-5,
+    pitchBend: 0.03,
+    clickFreq: 2640 * pitch,
+    clickQ: 1.4,
+    clickDecay: 2e-3,
+    clickAmp: 0.6,
+    seed,
+    modes: [
+      { freq: 395 * pitch, decay: 75e-4, amp: 0.36 },
+      { freq: 625 * pitch, decay: 54e-4, amp: 0.52 },
+      { freq: 1210 * pitch, decay: 34e-4, amp: 0.42 },
+      { freq: 2240 * pitch, decay: 19e-4, amp: 0.22 }
+    ]
+  };
+}
+function specsFor(key) {
+  switch (key) {
+    case "move":
+    case "move0":
+      return piecePlacement(0, 0.8, 1, 64e-4, 324508639);
+    case "move1":
+      return piecePlacement(0, 0.78, 0.965, 74e-4, 610839777);
+    case "move2":
+      return piecePlacement(0, 0.82, 1.035, 56e-4, 916255320);
+    case "capture":
+      return [
+        pieceCollisionClack(0, 0.62, 1369949145),
+        firmBoardImpact(0.0135, 0.96, 0.99, 2076450339)
+      ];
+    case "castle":
+      return [
+        ...piecePlacement(0, 0.8, 0.96, 62e-4, 1103702551),
+        ...piecePlacement(0.072, 0.76, 1.045, 55e-4, 1759714125)
+      ];
+    case "check":
+      return [
+        firmBoardImpact(0, 0.92, 1.04, 798074055),
+        hardwoodRap(0.034, 0.56, 1.06, 1832619541)
+      ];
+    case "checkCapture":
+      return [
+        pieceCollisionClack(0, 0.62, 1369949145),
+        firmBoardImpact(0.013, 0.96, 1.01, 2076450339),
+        hardwoodRap(0.046, 0.55, 1.07, 1832619541)
+      ];
+    case "undo":
+      return [
+        {
+          at: 0,
+          gain: 0.44,
+          attack: 35e-5,
+          pitchBend: 0.02,
+          clickFreq: 2050,
+          clickQ: 1.25,
+          clickDecay: 18e-4,
+          clickAmp: 0.48,
+          seed: 430237489,
+          modes: [
+            { freq: 560, decay: 42e-4, amp: 0.48 },
+            { freq: 1120, decay: 28e-4, amp: 0.34 },
+            { freq: 2020, decay: 16e-4, amp: 0.18 }
+          ]
+        },
+        {
+          at: 0.042,
+          gain: 0.38,
+          attack: 5e-4,
+          pitchBend: 0.03,
+          clickFreq: 1350,
+          clickQ: 1.05,
+          clickDecay: 22e-4,
+          clickAmp: 0.36,
+          seed: 1265813779,
+          modes: [
+            { freq: 210, decay: 0.01, amp: 0.52 },
+            { freq: 385, decay: 68e-4, amp: 0.42 },
+            { freq: 710, decay: 38e-4, amp: 0.24 }
+          ]
+        }
+      ];
+    case "start":
+      return [
+        ...piecePlacement(0, 0.58, 1.05, 52e-4, 981594633),
+        ...piecePlacement(0.056, 0.76, 0.97, 64e-4, 1908428123)
+      ];
+    case "win":
+      return [
+        hardwoodRap(0, 0.46, 0.94, 398698769),
+        hardwoodRap(0.052, 0.56, 1.1, 730125603),
+        firmBoardImpact(0.108, 0.76, 1.14, 1578758983)
+      ];
+    case "loss":
+      return [
+        hardwoodRap(0, 0.44, 0.88, 1154587179),
+        {
+          at: 0.068,
+          gain: 0.62,
+          attack: 55e-5,
+          pitchBend: 0.035,
+          clickFreq: 1220,
+          clickQ: 1,
+          clickDecay: 25e-4,
+          clickAmp: 0.38,
+          seed: 2044869663,
+          modes: [
+            { freq: 164, decay: 0.0155, amp: 0.66 },
+            { freq: 286, decay: 0.011, amp: 0.48 },
+            { freq: 468, decay: 72e-4, amp: 0.36 }
+          ]
+        }
+      ];
+    case "draw":
+      return [
+        ...piecePlacement(0, 0.52, 1.01, 5e-3, 703695939),
+        ...piecePlacement(0.062, 0.5, 0.98, 54e-4, 1671965977)
+      ];
+  }
+}
+function synthesizeSound(key, sampleRate) {
+  const sr = Math.max(8e3, sampleRate);
+  const specs = specsFor(key);
+  let duration = 0.04;
+  for (const spec of specs) {
+    const longest = Math.max(spec.clickDecay, ...spec.modes.map((m) => m.decay));
+    duration = Math.max(duration, spec.at + longest * 7.5 + 6e-3);
+  }
+  const length = Math.max(64, Math.ceil(duration * sr));
+  const out = new Float32Array(length);
+  for (const spec of specs) {
+    addWoodImpact(out, sr, spec);
+  }
+  const hpPole = Math.exp(-2 * Math.PI * 80 / sr);
+  let prevIn = 0;
+  let prevOut = 0;
+  let peak = 0;
+  for (let i = 0; i < length; i++) {
+    const x = out[i];
+    const hp = x - prevIn + hpPole * prevOut;
+    prevIn = x;
+    prevOut = hp;
+    const shaped = Math.tanh(hp * 1.15);
+    out[i] = shaped;
+    const abs = Math.abs(shaped);
+    if (abs > peak)
+      peak = abs;
+  }
+  if (peak > 0.92) {
+    const scale = 0.92 / peak;
+    for (let i = 0; i < length; i++)
+      out[i] *= scale;
+  }
+  const fadeSamples = Math.min(length, Math.ceil(3e-3 * sr));
+  for (let i = 0; i < fadeSamples; i++) {
+    const idx = length - fadeSamples + i;
+    out[idx] *= 0.5 * (1 + Math.cos(Math.PI * i / fadeSamples));
+  }
+  out[length - 1] = 0;
+  return out;
+}
+function addWoodImpact(out, sr, spec) {
+  const start = Math.max(0, Math.round(spec.at * sr));
+  if (start >= out.length)
+    return;
+  const maxDecay = Math.max(spec.clickDecay, ...spec.modes.map((m) => m.decay));
+  const span = Math.min(out.length - start, Math.ceil((maxDecay * 7.5 + 4e-3) * sr));
+  if (span <= 0)
+    return;
+  const attack = spec.attack ?? 45e-5;
+  const pitchBend = spec.pitchBend ?? 0.04;
+  const w0 = 2 * Math.PI * Math.min(spec.clickFreq, sr * 0.42) / sr;
+  const alpha = Math.sin(w0) / (2 * (spec.clickQ ?? 1.2));
+  const invA0 = 1 / (1 + alpha);
+  const b0 = alpha * invA0;
+  const b2 = -alpha * invA0;
+  const a1 = -2 * Math.cos(w0) * invA0;
+  const a2 = (1 - alpha) * invA0;
+  let x1 = 0;
+  let x2 = 0;
+  let y1 = 0;
+  let y2 = 0;
+  let lp = 0;
+  let rng = spec.seed | 0 || 305419896;
+  const phases = new Float64Array(spec.modes.length);
+  const twoPiOverSr = 2 * Math.PI / sr;
+  for (let n = 0; n < span; n++) {
+    const t3 = n / sr;
+    const attackEnv = t3 < attack ? 0.5 * (1 - Math.cos(Math.PI * t3 / attack)) : 1;
+    rng ^= rng << 13;
+    rng ^= rng >>> 17;
+    rng ^= rng << 5;
+    const white = rng / 2147483648;
+    const impulse = n < Math.ceil(35e-5 * sr) ? 0.65 : 0;
+    const rawClick = (white * 0.85 + impulse) * attackEnv * Math.exp(-t3 / spec.clickDecay);
+    const bp = b0 * rawClick + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1;
+    x1 = rawClick;
+    y2 = y1;
+    y1 = bp;
+    lp += 0.52 * (bp - lp);
+    const bend = 1 + pitchBend * Math.exp(-t3 / 18e-4);
+    let modal = 0;
+    for (let k = 0; k < spec.modes.length; k++) {
+      const mode = spec.modes[k];
+      phases[k] += twoPiOverSr * mode.freq * bend;
+      modal += mode.amp * Math.sin(phases[k]) * Math.exp(-t3 / mode.decay);
+    }
+    out[start + n] += spec.gain * (spec.clickAmp * lp + attackEnv * modal);
+  }
+}
 
 // src/analysis-client.ts
 function aborted() {
@@ -17688,7 +17983,7 @@ var ChessView = class extends import_obsidian8.ItemView {
       this.keyboardSquare = destination.dataset.square;
       cell.tabIndex = -1;
       destination.tabIndex = 0;
-      destination.focus();
+      destination.focus({ preventScroll: true });
     };
     /** Once the result is on the board, Enter deals the next game. Keep native
      *  button/input activation intact when focus is on an actual control. */
@@ -18002,7 +18297,7 @@ var ChessView = class extends import_obsidian8.ItemView {
       if (move && this.reviewPly === null)
         this.clearAnnotations();
       this.render();
-      this.boardEl.querySelector(`[data-square="${move.from}"]`)?.focus();
+      this.boardEl.querySelector(`[data-square="${move.from}"]`)?.focus({ preventScroll: true });
       void this.plugin.persistGame();
     });
     this.review = new GameReview(lessons.createDiv(), (ply, variation = []) => {
@@ -18197,7 +18492,7 @@ var ChessView = class extends import_obsidian8.ItemView {
         const action = this.contentEl.querySelector(
           '[data-puzzle-key="next"], [data-puzzle-key="new-series"], [data-puzzle-key="repeat"], [data-puzzle-key="reset-filters"]'
         ) ?? this.contentEl.querySelector('[data-puzzle-key="close"]');
-        action?.focus();
+        action?.focus({ preventScroll: true });
       });
     }
   }
@@ -18297,9 +18592,22 @@ var ChessView = class extends import_obsidian8.ItemView {
         if (activeEl) {
           activeEl.addClass("active");
           activeEl.setAttribute("aria-current", "step");
-          activeEl.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+          this.scrollHistoryItemIntoView(list, activeEl);
         }
       }
+    }
+  }
+  /** Scroll only the move-history box itself; Element.scrollIntoView also
+   *  scrolls outer containers (.chess-bot-view) and yanks the board on phones. */
+  scrollHistoryItemIntoView(list, item) {
+    const listRect = list.getBoundingClientRect?.();
+    const itemRect = item.getBoundingClientRect?.();
+    if (!listRect || !itemRect || listRect.height <= 0)
+      return;
+    if (itemRect.top < listRect.top) {
+      list.scrollTop += itemRect.top - listRect.top;
+    } else if (itemRect.bottom > listRect.bottom) {
+      list.scrollTop += itemRect.bottom - listRect.bottom;
     }
   }
   syncLearning() {

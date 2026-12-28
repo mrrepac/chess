@@ -19,12 +19,22 @@
   width: 100%;
   height: 100%;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overflow-anchor: none;
+  -webkit-tap-highlight-color: transparent;
   container-type: size;
 }
 
 .workspace-leaf-content[data-type="chess-bot-view"] > .view-content.chess-bot-view,
 .chess-bot-view { padding: clamp(8px, 1.5%, 20px); }
+
+/* Keep a constant bottom cushion for Obsidian's floating phone navbar in every
+   mode so toggling .is-floating-nav / .is-hidden-nav on touch never resizes
+   the container height or shifts the board. */
+.is-phone .workspace-leaf-content[data-type="chess-bot-view"] > .view-content.chess-bot-view {
+  padding-block-end: calc(var(--navbar-height, 48px) + var(--navbar-bottom-offset, 12px) + env(safe-area-inset-bottom, 0px) + 8px);
+}
 
 .chess-bot-layout {
   display: grid;
@@ -242,6 +252,7 @@
   column-gap: 8px;
   row-gap: 2px;
   min-width: 0;
+  min-height: 28px;
 }
 .chess-bot-status-group:has(.chess-bot-retry-button.hidden) .chess-bot-status { grid-column: 2 / -1; }
 
@@ -275,18 +286,39 @@
 .chess-move-grades {
   grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px 16px;
   min-width: 0;
+  min-height: 22px;
+  overflow: hidden;
   font-size: 0.98em;
 }
-.chess-move-grades[hidden] { display: none; }
+.chess-bot-view:not(.chess-solving-puzzle) .chess-move-grades[hidden],
+.chess-bot-view:not(.chess-solving-puzzle).chess-practicing .chess-move-grades {
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
+}
 .chess-move-grade {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
   color: var(--chess-ink);
+}
+.chess-move-grade > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chess-grade-who,
+.chess-grade-move,
+.chess-grade-glyph {
+  flex: none;
 }
 .chess-grade-move { font-family: var(--font-monospace, monospace); }
 .chess-grade-who { color: var(--chess-muted); }
@@ -329,6 +361,7 @@
   grid-area: 1 / 2 / 2 / -1;
   justify-self: start;
   min-height: 28px;
+  padding-block: 3px;
   white-space: normal;
   line-height: 1.15;
 }
@@ -377,7 +410,7 @@
 .chess-bot-topbar button:disabled { opacity: 0.5; cursor: default; }
 .chess-bot-topbar button:focus-visible { outline: 2px solid var(--chess-action); outline-offset: 2px; }
 .chess-bot-topbar button svg { width: 15px; height: 15px; }
-.chess-bot-topbar .chess-bot-retry-button { grid-row: 1; grid-column: 3; }
+.chess-bot-topbar .chess-bot-retry-button { grid-row: 1; grid-column: 3; min-height: 28px; padding-block: 3px; }
 .chess-bot-level-prefix { font-weight: 450; }
 
 .chess-bot-clock,
@@ -627,6 +660,7 @@
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(8, minmax(0, 1fr));
+  overflow: hidden;
   pointer-events: none;
 }
 .chess-bot-traveler,
@@ -690,14 +724,62 @@
 }
 .chess-bot-promo-choices button:is(:hover, :focus-visible) { background: #c6d0aa; }
 
-@container (max-width: 470px) {
+@container (max-width: 540px) {
   .chess-bot-topbar,
   .chess-bot-board-frame,
   .chess-bot-lessons { width: min(100%, max(205px, calc(100cqh - 156px))); }
-  .chess-bot-topbar { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 10px; }
-  .chess-bot-controls { justify-content: flex-start; }
+  .chess-bot-topbar { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 8px 10px; }
+  .chess-bot-status-group { min-height: 32px; }
+  .chess-bot-status { font-size: 1.02em; line-height: 1.2; max-height: 2.45em; overflow: hidden; }
+  .chess-bot-topbar :is(.chess-bot-show-reply, .chess-bot-coach-decision, .chess-bot-retry-button) {
+    min-height: 30px;
+    max-height: 32px;
+    padding: 3px 8px;
+  }
+  .chess-bot-controls {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 5px;
+    min-height: 34px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .chess-bot-controls::-webkit-scrollbar { display: none; }
+  .chess-bot-controls > * { flex: none; }
+  .chess-bot-topbar .chess-bot-controls button {
+    min-height: 34px;
+    max-height: 34px;
+    padding: 4px 7px;
+  }
+  .chess-bot-clock,
+  .chess-bot-score { font-size: 1em; padding-inline: 2px; }
+  .chess-bot-captured { max-width: 56px; overflow: hidden; }
+  .chess-bot-action-label { display: none; }
   .chess-bot-controls .chess-bot-icon-button { margin-inline-start: auto; }
   .chess-bot-controls .chess-bot-icon-button + .chess-bot-icon-button { margin-inline-start: 0; }
+  .chess-move-grades {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    height: 22px;
+    min-height: 22px;
+    font-size: 0.92em;
+  }
+  .chess-bot-view:not(.chess-solving-puzzle) .chess-move-grades[hidden],
+  .chess-bot-view:not(.chess-solving-puzzle).chess-practicing .chess-move-grades {
+    display: grid;
+  }
+  .chess-move-grades:has(> :nth-child(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 540px) and (min-height: 451px) {
+  .chess-bot-topbar,
+  .chess-bot-board-frame,
+  .chess-bot-lessons { width: 100%; }
+}
+@container (max-width: 430px) {
+  .chess-bot-captured { display: none; }
 }
 @container (min-width: 420px) and (max-height: 450px) {
   .chess-bot-topbar { width: min(100%, 640px); grid-template-columns: minmax(0, 1fr) auto; }
@@ -746,20 +828,6 @@
 .chess-solving-puzzle .chess-bot-status-group:has(.chess-bot-status:empty),
 .chess-puzzle-empty .chess-bot-board-frame { display: none; }
 
-/* Obsidian's floating phone navbar overlays the leaf. End the puzzle scroll
-   area above it so the last rank can still be tapped when details are open. */
-.is-phone:is(.is-floating-nav, .auto-full-screen)
-  .workspace-leaf-content[data-type="chess-bot-view"] > .view-content.chess-solving-puzzle {
-  flex: 1 1 0;
-  height: auto;
-  margin-block-end: max(0px, var(--view-bottom-spacing, var(--navbar-height, 0px)));
-}
-.is-phone.is-floating-nav .workspace-leaf-content[data-type="chess-bot-view"] > .view-content.chess-solving-puzzle {
-  margin-block-end: max(0px, calc(var(--navbar-height, 48px) + var(--navbar-bottom-offset, 12px) - var(--keyboard-height, 0px)));
-}
-.is-phone.is-hidden-nav .workspace-leaf-content[data-type="chess-bot-view"] > .view-content.chess-solving-puzzle {
-  margin-block-end: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
-}
 .chess-solving-puzzle .chess-bot-layout {
   display: flex;
   flex-direction: column;
@@ -769,6 +837,7 @@
   gap: 8px;
 }
 .chess-solving-puzzle .chess-bot-topbar {
+  position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -779,9 +848,20 @@
   padding: 8px 12px;
 }
 .chess-solving-puzzle .chess-bot-status-group {
-  order: 1;
-  display: block;
-  margin-top: 5px;
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 6px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--chess-surface);
+  border: 1px solid color-mix(in srgb, var(--chess-warn) 45%, var(--chess-edge));
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
+  pointer-events: none;
 }
 .chess-solving-puzzle .chess-bot-status { font-size: inherit; color: var(--chess-warn); }
 .chess-solving-puzzle .chess-frame-with-eval {
@@ -844,14 +924,63 @@
 .chess-puzzle-mode[data-puzzle-mode="series"] button:is([data-puzzle-key="next"], [data-puzzle-key="new-series"]):hover:enabled {
   background: color-mix(in srgb, var(--chess-action) 88%, var(--chess-ink));
 }
-@container (max-width: 560px) {
+@container (max-width: 539px) {
   .chess-solving-puzzle .chess-bot-topbar { padding: 6px 8px; }
+  .chess-solving-puzzle .chess-bot-status-group {
+    top: 48px;
+    bottom: auto;
+    min-height: 34px;
+  }
   .chess-solving-puzzle .chess-puzzle-mode.expanded { gap: 4px; line-height: 1.32; }
-  .chess-puzzle-play { gap: 4px 8px; }
-  .chess-puzzle-play > .chess-review-summary { max-width: 100%; }
+  .chess-puzzle-toolbar { flex-wrap: nowrap; min-height: 38px; }
+  .chess-puzzle-position { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chess-puzzle-play,
+  .chess-puzzle-restart {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .chess-puzzle-play > .chess-review-reason,
+  .chess-puzzle-restart > span {
+    display: flex;
+    align-items: center;
+    min-height: 34px;
+    max-height: 34px;
+    line-height: 1.28;
+    overflow: hidden;
+  }
+  .chess-puzzle-mode .chess-review-summary {
+    display: flex;
+    flex-wrap: nowrap;
+    min-height: 38px;
+    max-width: 100%;
+    gap: 6px;
+  }
+  .chess-puzzle-mode .chess-review-summary button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 38px;
+    max-height: 38px;
+    padding: 4px 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+@container (max-width: 560px) and (min-height: 460px) {
+  .chess-solving-puzzle .chess-bot-layout {
+    height: auto;
+    min-height: 0;
+  }
+  .chess-solving-puzzle .chess-frame-with-eval {
+    flex: none;
+    width: 100%;
+    min-height: 0;
+    max-height: none;
+  }
 }
 @media (pointer: coarse) {
-  .chess-solving-puzzle .chess-puzzle-mode :is(button, select) { min-height: 40px; }
+  .chess-solving-puzzle .chess-puzzle-mode :is(button, select) { min-height: 38px; }
 }
 /* Short, wide panes have room for the actions alongside the two text lines. */
 @container (min-width: 540px) and (max-height: 350px) {
@@ -871,7 +1000,7 @@
   .chess-puzzle-details, .chess-puzzle-restart { grid-column: 1 / -1; margin-top: 4px; }
   .chess-solving-puzzle .chess-frame-with-eval { min-height: min(152px, 100cqi); }
 }
-.chess-practicing :is(.chess-move-grades, .chess-square-grade, .chess-previous-grade) { display: none; }
+.chess-practicing :is(.chess-square-grade, .chess-previous-grade) { display: none; }
 .chess-practicing .chess-eval { visibility: hidden; }
 .chess-game-review.expanded {
   display: grid;
