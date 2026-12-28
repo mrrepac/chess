@@ -3,6 +3,7 @@ import type ChessBotPlugin from "./main";
 import { confirm } from "./confirm";
 import { describeDifficulty, describeRecord, t } from "./i18n";
 import type { I18nKey } from "./i18n";
+import { formatBotRating, formatRating, PROVISIONAL_GAMES } from "./rating";
 import {
   clampAdaptiveThreshold, clampDifficulty, MAX_ADAPTIVE_THRESHOLD, MIN_ADAPTIVE_THRESHOLD, parseReplyDelay
 } from "./types";
@@ -186,12 +187,23 @@ export class ChessSettingTab extends PluginSettingTab {
 
     new Setting(containerEl).setName(t("headStats")).setHeading();
 
-    if (levels.length === 0) {
+    const { playerRating, ratedGames } = this.plugin.settings;
+    if (levels.length === 0 && playerRating === null) {
       containerEl.createEl("p", {
         cls: "setting-item-description",
         text: t("statsEmpty")
       });
       return;
+    }
+
+    if (playerRating !== null) {
+      new Setting(containerEl)
+        .setName(t("statsPlayerRating", { rating: formatRating(playerRating) }))
+        .setDesc(
+          ratedGames < PROVISIONAL_GAMES
+            ? t("statsPlayerProvisionalDesc", { games: ratedGames, needed: PROVISIONAL_GAMES })
+            : t("statsPlayerRatingDesc", { games: ratedGames })
+        );
     }
 
     const total: LevelRecord = { wins: 0, losses: 0, draws: 0 };
@@ -202,7 +214,7 @@ export class ChessSettingTab extends PluginSettingTab {
       total.losses += record.losses;
       total.draws += record.draws;
       new Setting(containerEl)
-        .setName(t("statsLevel", { level }))
+        .setName(t("statsLevel", { rating: formatBotRating(level) }))
         .setDesc(describeRecord(record));
     }
 
@@ -225,6 +237,9 @@ export class ChessSettingTab extends PluginSettingTab {
           );
           if (!agreed) return;
           this.plugin.settings.levelStats = {};
+          this.plugin.settings.playerRating = null;
+          this.plugin.settings.ratedGames = 0;
+          this.plugin.settings.coachHistory = [];
           await this.plugin.saveSettings();
           this.display();
         }));

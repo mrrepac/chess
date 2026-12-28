@@ -32,6 +32,40 @@ export interface RecordedResult {
    *  bucket — it was already over when the save was written. */
   level: number;
   outcome: GameOutcome;
+  /** Rating state before this game was counted, so undo restores it exactly. */
+  ratingBefore?: number | null;
+  ratedGamesBefore?: number;
+  /** Signed rating change applied by this game, for post-game display. */
+  ratingDelta?: number;
+}
+
+export type CoachTag =
+  | "strongOpening"
+  | "strongMiddlegame"
+  | "strongEndgame"
+  | "cleanConversion"
+  | "tacticalFinds"
+  | "noBlunders"
+  | "resilience"
+  | "hangingMaterial"
+  | "missedThreats"
+  | "missedChances"
+  | "weakOpening"
+  | "weakMiddlegame"
+  | "weakEndgame"
+  | "blownLead"
+  | "uncastledKing"
+  | "timeout";
+
+/** Compact digest of an analyzed game so the coach can spot recurring habits. */
+export interface CoachGameRecord {
+  /** Unique fingerprint (`finalFen|plyCount|humanColor`) so the same game is recorded once. */
+  key: string;
+  botRating: number;
+  gameRating: number | null;
+  accuracy: number;
+  outcome: GameOutcome;
+  tags: CoachTag[];
 }
 
 /**
@@ -99,6 +133,12 @@ export interface ChessBotSettings {
   resultStreak: number;
   /** Wins, losses and draws per level, over every game ever finished. */
   levelStats: LevelStats;
+  /** Player's estimated Chess.com-scale Rapid rating; null before any finished game. */
+  playerRating: number | null;
+  /** Number of finished games factored into `playerRating`. */
+  ratedGames: number;
+  /** Recent post-game coach digests (capped ring buffer) for spotting recurring habits. */
+  coachHistory: CoachGameRecord[];
   solvedPuzzles: string[];
   failedPuzzles: string[];
   puzzleSeries: PuzzleSeriesState;
@@ -120,6 +160,9 @@ export const DEFAULT_SETTINGS: ChessBotSettings = {
   adaptiveThreshold: 3,
   resultStreak: 0,
   levelStats: {},
+  playerRating: null,
+  ratedGames: 0,
+  coachHistory: [],
   solvedPuzzles: [],
   failedPuzzles: [],
   puzzleSeries: { active: null, history: [] },

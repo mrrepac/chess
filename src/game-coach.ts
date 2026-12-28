@@ -1,9 +1,53 @@
 import { Chess, type Move } from "chess.js";
+import { moment } from "obsidian";
 import { AnalysisClient } from "./analysis-client";
 import type { PositionAnalysis } from "./engine-analysis";
 import { describeAnalysis, qualityLabel } from "./analysis-explanation";
+import { buildCoachSummary, type CoachBullet, type CoachSummary, type GameEndReason } from "./coach-summary";
 import type { GameController } from "./game-controller";
 import { t, type I18nKey } from "./i18n";
+import { detectOpening } from "./opening-book";
+import { botRating, formatRating, formatRatingDelta } from "./rating";
+import type { CoachGameRecord } from "./types";
+
+export interface CoachPostGameContext {
+  peekAnalysis?: (move: Move, historyBefore: string[]) => Promise<PositionAnalysis> | undefined;
+  rememberAnalysis?: (move: Move, historyBefore: string[], result: PositionAnalysis) => void;
+  playerRating?: () => number | null;
+  recentHistory?: () => readonly CoachGameRecord[];
+  onRecordSummary?: (record: CoachGameRecord) => void;
+  onSelectPly?: (ply: number) => void;
+}
+
+interface SummaryState {
+  key: string;
+  status: "running" | "failed" | "ready";
+  done: number;
+  total: number;
+  summary: CoachSummary | null;
+}
+
+function clearElement(el: HTMLElement): void {
+  const candidate = el as unknown as {
+    empty?: () => void;
+    replaceChildren?: () => void;
+    children?: unknown[];
+  };
+  if (typeof candidate.empty === "function") candidate.empty();
+  else if (typeof candidate.replaceChildren === "function") candidate.replaceChildren();
+  else if (Array.isArray(candidate.children)) candidate.children.length = 0;
+}
+
+function detectEndReason(c: GameController): GameEndReason {
+  if (c.timedOut) return "timeout";
+  if (c.resigned) return "resign";
+  if (c.chess.isCheckmate()) return "mate";
+  if (c.chess.isStalemate()) return "stalemate";
+  if (c.chess.isThreefoldRepetition()) return "repetition";
+  if (c.chess.isInsufficientMaterial()) return "insufficient";
+  if (c.chess.isDrawByFiftyMoves()) return "fifty";
+  return "draw";
+}
 
 /** Reveal a property of the suggested legal move before revealing the move itself. */
 function moveClueKey(position: Chess, move: Move): I18nKey {
@@ -36,6 +80,11 @@ export class GameCoach {
   private message: HTMLElement;
   private action: HTMLButtonElement;
   private choices: HTMLElement;
+  private summaryEl: HTMLElement;
+  private summaryState: SummaryState | null = null;
+  private summaryRenderKey = "";
+  private manualSummaryKey = "";
+  private activePly: number | null = null;
   private decision: GameController["pendingCoachRetry"] = null;
   private kept: Move | null = null;
   private retryPosition: { game: Chess; fen: string } | null = null;
@@ -47,7 +96,8 @@ export class GameCoach {
     private controller: GameController,
     setEnabled: (enabled: boolean) => void,
     private analyzePlayed?: (move: Move, historyBefore: string[]) => Promise<PositionAnalysis>,
-    private onRetried?: (move: Move) => void
+    private onRetried?: (move: Move) => void,
+    private context?: CoachPostGameContext
   ) {
     host.addClass("chess-game-coach");
     const header = host.createDiv({ cls: "chess-coach-header" });
@@ -57,6 +107,14 @@ export class GameCoach {
     this.message = host.createDiv({ cls: "chess-coach-message", attr: { role: "status" } });
     this.action = host.createEl("button", { cls: "chess-coach-action" });
     this.action.addEventListener("click", () => {
+      if (this.controller.isGameOver) {
+        const key = this.finishedGameKey();
+        if (key) {
+          this.manualSummaryKey = key;
+          void this.summarizeFinishedGame(key, true);
+        }
+        return;
+      }
       if (this.failed === "feedback" && this.lastHuman) void this.feedback(this.lastHuman);
       else if (this.suggestion) this.reveal();
       else void this.ask();
@@ -67,10 +125,56 @@ export class GameCoach {
       .addEventListener("click", () => this.decide(true));
     this.choices.createEl("button", { cls: "chess-coach-keep", text: t("coachKeepMove"), attr: { type: "button" } })
       .addEventListener("click", () => this.decide(false));
+    this.summaryEl = host.createDiv({ cls: "chess-coach-summary", attr: { role: "status" } });
+    this.summaryEl.hidden = true;
   }
 
-  sync(enabled: boolean, browsing: boolean): void {
+  sync(enabled: boolean, browsing: boolean, practicing = false, viewedPly: number | null = null): void {
     const c = this.controller;
+    this.activePly = viewedPly;
+    this.toggle.setText(t(enabled ? "coachOff" : "coachOn"));
+    this.toggle.setAttribute("aria-pressed", String(enabled));
+
+    if (c.isGameOver) {
+      this.enabled = enabled;
+      this.decision = null;
+      this.retryPosition = null;
+      this.choices.hidden = true;
+      this.host.removeClass("chess-coach-visual-hint");
+      if (this.suggestion || this.revealed) {
+        this.suggestion = null;
+        this.revealed = false;
+        this.paint();
+      }
+      const key = this.finishedGameKey();
+      if (practicing || !key) {
+        this.host.hidden = true;
+        return;
+      }
+      this.host.hidden = false;
+      const shouldRun = enabled || this.manualSummaryKey === key;
+      if (!shouldRun) {
+        if (this.summaryState) this.clearSummary();
+        this.summaryEl.hidden = true;
+        this.message.hidden = false;
+        this.message.setText(t("coachPostPrompt"));
+        this.action.hidden = false;
+        this.action.disabled = false;
+        this.action.setText(t("coachSummarize"));
+        return;
+      }
+      if (!this.summaryState || this.summaryState.key !== key) {
+        void this.summarizeFinishedGame(key, false);
+        return;
+      }
+      this.syncPostGameView();
+      return;
+    }
+
+    if (this.summaryState) {
+      this.clearSummary();
+    }
+
     const previous = this.decision;
     this.decision = c.pendingCoachRetry;
     if (this.decision && this.decision !== previous) {
@@ -80,13 +184,12 @@ export class GameCoach {
     if (!this.decision && this.retryPosition && (this.retryPosition.game !== c.chess || this.retryPosition.fen !== c.chess.fen())) {
       this.retryPosition = null;
     }
-    this.host.hidden = browsing || c.isGameOver;
+    this.host.hidden = browsing || practicing;
     const active = enabled && !this.host.hidden;
-    this.toggle.setText(t(enabled ? "coachOff" : "coachOn"));
-    this.toggle.setAttribute("aria-pressed", String(enabled));
     this.message.hidden = !active;
     this.action.hidden = !active;
     this.choices.hidden = !active || !this.decision;
+    this.summaryEl.hidden = true;
     if (!active) {
       if (this.game) this.reset();
       this.enabled = enabled;
@@ -130,6 +233,233 @@ export class GameCoach {
       this.showGrade(previous.move, this.assessment.quality, this.assessment);
     }
     this.updateAction();
+  }
+
+  private finishedGameKey(): string {
+    const c = this.controller;
+    if (!c.isGameOver || !c.outcome || c.historyLength === 0) return "";
+    return `${c.chess.fen()}|${c.historyLength}|${c.humanColor}|${c.outcome}|${c.gameDifficulty}`;
+  }
+
+  private clearSummary(): void {
+    this.generation++;
+    this.client.cancel();
+    this.summaryState = null;
+    this.summaryRenderKey = "";
+    this.manualSummaryKey = "";
+    clearElement(this.summaryEl);
+    this.summaryEl.hidden = true;
+  }
+
+  private async analyzeHumanMoveForSummary(
+    move: Move,
+    historyBefore: string[],
+    startFen: string | undefined
+  ): Promise<PositionAnalysis> {
+    const cached = this.context?.peekAnalysis?.(move, historyBefore);
+    if (cached) {
+      try {
+        const res = await cached;
+        if (res?.quality) return res;
+      } catch {
+        // Fall through to dedicated coach worker if the live pane request was aborted.
+      }
+    }
+    if (!this.context && this.analyzePlayed) {
+      return this.analyzePlayed(move, historyBefore);
+    }
+    const result = await this.client.analyze({
+      fen: move.before,
+      startFen,
+      playedSan: move.san,
+      sanHistory: historyBefore
+    });
+    if (result.quality && result.played && result.best.san.length) {
+      this.context?.rememberAnalysis?.(move, historyBefore, result);
+    }
+    return result;
+  }
+
+  private async summarizeFinishedGame(key: string, forceRestart: boolean): Promise<void> {
+    if (!forceRestart && this.summaryState?.key === key && this.summaryState.status !== "failed") {
+      this.syncPostGameView();
+      return;
+    }
+    const c = this.controller;
+    const outcome = c.outcome;
+    if (!outcome) return;
+
+    const generation = ++this.generation;
+    this.client.cancel();
+    const moves = c.chess.history({ verbose: true });
+    const sanHistory = moves.map(m => m.san);
+    const startFen = c.chess.getHeaders().FEN;
+    const humanColor = c.humanColor;
+    const humanIndices: number[] = [];
+    for (let i = 0; i < moves.length; i++) {
+      if (moves[i].color === humanColor) humanIndices.push(i);
+    }
+
+    this.summaryState = {
+      key,
+      status: "running",
+      done: 0,
+      total: humanIndices.length,
+      summary: null
+    };
+    this.summaryRenderKey = "";
+    this.syncPostGameView();
+
+    const analyses = new Array<PositionAnalysis>(moves.length);
+    try {
+      for (const idx of humanIndices) {
+        const result = await this.analyzeHumanMoveForSummary(moves[idx], sanHistory.slice(0, idx), startFen);
+        if (generation !== this.generation || this.summaryState?.key !== key) return;
+        analyses[idx] = result;
+        this.summaryState.done++;
+        this.syncPostGameView();
+      }
+    } catch {
+      if (generation !== this.generation || this.summaryState?.key !== key) return;
+      this.summaryState.status = "failed";
+      this.syncPostGameView();
+      return;
+    }
+
+    if (generation !== this.generation || this.summaryState?.key !== key) return;
+    const locale = moment.locale() === "ru" ? "ru" : "en";
+    const openingName = detectOpening(c.chess, locale);
+    const summary = buildCoachSummary({
+      moves,
+      analyses,
+      humanColor,
+      outcome,
+      endReason: detectEndReason(c),
+      botLevel: c.gameDifficulty,
+      openingName,
+      recentHistory: this.context?.recentHistory?.() ?? [],
+      finalFen: c.chess.fen(),
+      locale
+    });
+    this.summaryState.status = "ready";
+    this.summaryState.summary = summary;
+    if (summary.record) {
+      this.context?.onRecordSummary?.(summary.record);
+    }
+    this.syncPostGameView();
+  }
+
+  private syncPostGameView(): void {
+    const state = this.summaryState;
+    if (!state) return;
+    this.choices.hidden = true;
+    if (state.status === "running") {
+      this.summaryEl.hidden = true;
+      this.action.hidden = true;
+      this.message.hidden = false;
+      this.message.setText(t("coachSummarizing", { done: state.done, total: state.total }));
+      return;
+    }
+    if (state.status === "failed" || !state.summary) {
+      this.summaryEl.hidden = true;
+      this.message.hidden = false;
+      this.message.setText(t("coachError"));
+      this.action.hidden = false;
+      this.action.disabled = false;
+      this.action.setText(t("coachRetry"));
+      return;
+    }
+
+    this.message.hidden = true;
+    this.action.hidden = true;
+    this.summaryEl.hidden = false;
+
+    const locale = moment.locale() === "ru" ? "ru" : "en";
+    const playerRating = this.context?.playerRating?.() ?? null;
+    const ratingDelta = this.controller.statsRecorded?.ratingDelta;
+    const renderKey = `${state.key}|${locale}|${playerRating ?? ""}|${ratingDelta ?? ""}|${this.activePly ?? ""}`;
+    if (renderKey === this.summaryRenderKey) return;
+    this.summaryRenderKey = renderKey;
+    this.renderSummaryDom(state.summary, playerRating, ratingDelta);
+  }
+
+  private renderSummaryDom(
+    summary: CoachSummary,
+    playerRating: number | null,
+    ratingDelta: number | undefined
+  ): void {
+    clearElement(this.summaryEl);
+    const botElo = botRating(this.controller.gameDifficulty);
+
+    const verdict = this.summaryEl.createDiv({ cls: "chess-coach-verdict" });
+    if (!summary.tooShortForRating && summary.gameRating !== null) {
+      const badge = verdict.createDiv({ cls: "chess-coach-rating-badge" });
+      badge.createEl("span", { cls: "chess-coach-badge-label", text: t("coachGameLevel") });
+      badge.createEl("strong", {
+        cls: "chess-coach-badge-value",
+        text: formatRating(summary.gameRating, summary.ratingCappedAtTop)
+      });
+    }
+    if (summary.accuracy !== null) {
+      const accBadge = verdict.createDiv({ cls: "chess-coach-rating-badge" });
+      accBadge.createEl("span", { cls: "chess-coach-badge-label", text: t("coachAccuracy") });
+      accBadge.createEl("strong", { cls: "chess-coach-badge-value", text: `${summary.accuracy}%` });
+    }
+
+    const metaParts: string[] = [t("coachVsBot", { rating: formatRating(botElo) })];
+    if (playerRating !== null) {
+      const deltaStr = ratingDelta !== undefined && ratingDelta !== 0 ? ` (${formatRatingDelta(ratingDelta)})` : "";
+      metaParts.push(t("coachYourRating", { rating: `${formatRating(playerRating)}${deltaStr}` }));
+    }
+    this.summaryEl.createDiv({ cls: "chess-coach-meta", text: metaParts.join(" · ") });
+
+    if (summary.tooShortForRating) {
+      this.summaryEl.createDiv({ cls: "chess-coach-short", text: summary.headline });
+    }
+
+    if (summary.phases.length > 0) {
+      const phaseRow = this.summaryEl.createDiv({ cls: "chess-coach-phases" });
+      for (const p of summary.phases) {
+        phaseRow.createEl("span", {
+          cls: "chess-coach-phase-pill",
+          text: `${p.label} ${p.accuracy}%`
+        });
+      }
+    }
+
+    const renderSection = (title: string, cls: string, bullets: CoachBullet[]) => {
+      if (!bullets.length) return;
+      const section = this.summaryEl.createDiv({ cls: `chess-coach-section ${cls}` });
+      section.createDiv({ cls: "chess-coach-section-title", text: title });
+      for (const item of bullets) {
+        const line = section.createDiv({ cls: "chess-coach-bullet" });
+        line.createEl("span", { text: item.text });
+        if (item.ply !== undefined && item.moveLabel) {
+          if (this.context?.onSelectPly) {
+            const ply = item.ply;
+            const chip = line.createEl("button", {
+              cls: "chess-coach-move-chip",
+              text: item.moveLabel,
+              attr: { type: "button" }
+            });
+            if (this.activePly === ply) {
+              chip.addClass("active");
+              chip.setAttribute("aria-pressed", "true");
+            }
+            chip.addEventListener("click", () => this.context?.onSelectPly?.(ply));
+          } else {
+            line.createEl("span", { cls: "chess-coach-move-inline", text: ` ${item.moveLabel}` });
+          }
+        }
+      }
+    };
+
+    renderSection(t("coachGoodTitle"), "is-good", summary.strengths);
+    renderSection(t("coachWorkTitle"), "is-work", summary.improvements);
+
+    if (summary.trendNote) {
+      this.summaryEl.createDiv({ cls: "chess-coach-trend", text: summary.trendNote });
+    }
   }
 
   private decide(retry: boolean): void {

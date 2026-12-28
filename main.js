@@ -53,7 +53,7 @@ __export(main_exports, {
   default: () => ChessBotPlugin
 });
 module.exports = __toCommonJS(main_exports);
-var import_obsidian10 = require("obsidian");
+var import_obsidian11 = require("obsidian");
 
 // src/settings.ts
 var import_obsidian3 = require("obsidian");
@@ -108,6 +108,15 @@ var en = {
   coachHintCapture: "Look for a capture with the piece on {from}.",
   coachHintDevelop: "Look at the piece on {from}. Where could you develop it?",
   coachMove: "Try {san} ({from} \u2192 {to}).",
+  coachPostPrompt: "Game finished. Get a coach summary of your playing rating, strengths and mistakes.",
+  coachSummarize: "Summarize game",
+  coachSummarizing: "Summarizing your game\u2026 {done} / {total}",
+  coachGameLevel: "This game",
+  coachAccuracy: "Accuracy",
+  coachVsBot: "Bot {rating}",
+  coachYourRating: "Your rating {rating}",
+  coachGoodTitle: "What went well",
+  coachWorkTitle: "What to work on",
   reviewVariation: "Analysis line \xB7 {moves}",
   // ——— toolbar ———
   tipRetry: "Ask the bot for its move again",
@@ -121,11 +130,12 @@ var en = {
   tipPrevMove: "Previous move",
   tipNextMove: "Next move",
   tipLivePosition: "Current position",
-  levelPrefix: "Lv ",
-  tipLevelCurrent: "This game is at level {current} of {max}",
+  levelPrefix: "",
+  tipLevelCurrent: "Bot rating for this game: {current}",
   tipLevelNextSame: "A change applies to the next game",
-  tipLevelNext: "Next game: level {next}",
-  tipLevelPick: "Wheel and right-click pick the next level{streak}",
+  tipLevelNext: "Next game: bot {next}",
+  tipPlayerRating: "Your estimated rating: {rating}",
+  tipLevelPick: "Wheel and right-click pick the bot's rating{streak}",
   moveGrades: "Move assessments",
   gradePending: "Evaluating\u2026",
   gradeRetry: "Retry evaluation",
@@ -214,40 +224,40 @@ var en = {
   resignCost: " It counts towards the streak as a loss.",
   resignConfirm: "Resign",
   resetStatsTitle: "Reset the tally?",
-  resetStatsBody: "The record for every level will be erased, with no way to bring it back.",
+  resetStatsBody: "Your estimated rating and the record against every bot rating will be erased, with no way to bring them back.",
   resetStatsConfirm: "Reset",
   // ——— adaptive difficulty ———
-  adaptUp: "A win! The bot's difficulty is up to {to}.",
-  adaptDown: "A loss. The bot's difficulty is down to {to}.",
-  adaptDraw: "A draw \u2014 the streak is broken, the level stays.",
-  adaptMax: "A win! The difficulty is already at its highest ({max}).",
-  adaptMin: "A loss. The difficulty is already at its lowest ({min}).",
+  adaptUp: "A win! The bot's rating is up to {to}.",
+  adaptDown: "A loss. The bot's rating is down to {to}.",
+  adaptDraw: "A draw \u2014 the streak is broken, the bot's rating stays.",
+  adaptMax: "A win! The bot's rating is already at its highest ({max}).",
+  adaptMin: "A loss. The bot's rating is already at its lowest ({min}).",
   adaptWinRun: "A win! Wins in a row: {run} of {threshold}.",
   adaptLossRun: "A loss. Losses in a row: {run} of {threshold}.",
   streakWins: " \xB7 wins in a row: {run} of {threshold}",
   streakLosses: " \xB7 losses in a row: {run} of {threshold}",
   record: "Wins {wins} \xB7 losses {losses} \xB7 draws {draws}",
   // ——— what each level plays like ———
-  level1: "1 \u2014 a rank beginner, hangs pieces constantly",
-  level2: "2 \u2014 very weak, easy to beat",
-  level3: "3 \u2014 sees one move ahead, misses trades",
-  level4: "4 \u2014 counts trades, but often picks the wrong move",
-  level5: "5 \u2014 plays sensibly, slips now and then",
-  level6: "6 \u2014 a solid amateur, thinks for up to 1.5 s",
-  level7: "7 \u2014 always plays the best move it found, up to 1.2 s",
-  level8: "8 \u2014 searches deeper, thinks for up to 2 s",
-  level9: "9 \u2014 the same, with more time: up to 3 s",
-  level10: "10 \u2014 the engine's ceiling: up to 4 s a move, solid club strength",
+  level1: "~250 \u2014 rank beginner, hangs pieces constantly",
+  level2: "~400 \u2014 beginner, easy to beat",
+  level3: "~550 \u2014 sees one move ahead, misses trades",
+  level4: "~750 \u2014 counts trades, often picks the wrong move",
+  level5: "~900 \u2014 knows basic openings, slips now and then",
+  level6: "~1100 \u2014 solid amateur, thinks for up to 1.5 s",
+  level7: "~1250 \u2014 steady intermediate, always plays its top move",
+  level8: "~1400 \u2014 tactical intermediate, thinks for up to 2 s",
+  level9: "~1500 \u2014 strong amateur, searches deeper: up to 3 s",
+  level10: "~1650 \u2014 engine ceiling: solid club strength, up to 4 s",
   // ——— settings ———
-  setDifficulty: "Difficulty of a new game",
-  setAdaptive: "Adjust the difficulty to your results",
-  setAdaptiveDesc: "The level moves a step once the same result comes up several games in a row. A draw or stalemate breaks the streak without moving the level. Stepping back through past positions does not change the result of a game.",
-  setThreshold: "Games in a row before the level moves",
-  threshold1: "1 \u2014 the level changes after every game",
-  threshold2: "2 \u2014 two wins in a row raise the level, two losses lower it",
-  threshold3: "3 \u2014 three wins in a row raise the level, three losses lower it",
-  threshold4: "4 \u2014 four wins in a row raise the level, four losses lower it",
-  threshold5: "5 \u2014 five wins in a row raise the level, five losses lower it",
+  setDifficulty: "Bot rating for a new game",
+  setAdaptive: "Adjust bot rating to your results",
+  setAdaptiveDesc: "The bot's rating steps up or down once the same result comes up several games in a row. A draw or stalemate breaks the streak without changing the rating. Stepping back through past positions does not change the result of a game.",
+  setThreshold: "Games in a row before the rating moves",
+  threshold1: "1 \u2014 the bot's rating changes after every game",
+  threshold2: "2 \u2014 two wins in a row raise the rating, two losses lower it",
+  threshold3: "3 \u2014 three wins in a row raise the rating, three losses lower it",
+  threshold4: "4 \u2014 four wins in a row raise the rating, four losses lower it",
+  threshold5: "5 \u2014 five wins in a row raise the rating, five losses lower it",
   setColor: "Default color",
   setColorDesc: "Which side you play in a new game (\u201CRandom\u201D draws for every new game).",
   optWhite: "White",
@@ -280,11 +290,14 @@ var en = {
   setSoundsDesc: "Soft sounds for moves, captures, check and the end of a game.",
   setVolume: "Sound volume",
   headStats: "Tally",
-  statsEmpty: "No finished games yet. The tally will appear here on its own.",
-  statsLevel: "Level {level}",
+  statsEmpty: "No finished games yet. Your estimated rating and tally will appear here on their own.",
+  statsPlayerRating: "Your estimated rating: {rating}",
+  statsPlayerRatingDesc: "Approximate Chess.com Rapid rating across {games} finished games.",
+  statsPlayerProvisionalDesc: "Preliminary Chess.com Rapid estimate ({games} of {needed} calibration games played).",
+  statsLevel: "Bot {rating}",
   statsTotal: "Total",
   setReset: "Reset the tally",
-  setResetDesc: "Erases the record for every level. The current streak of results is left alone.",
+  setResetDesc: "Erases your estimated rating and the record against every bot rating. The current streak of results is left alone.",
   btnReset: "Reset"
 };
 var ru = {
@@ -331,6 +344,15 @@ var ru = {
   coachHintCapture: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435, \u0447\u0442\u043E \u043C\u043E\u0436\u043D\u043E \u0432\u0437\u044F\u0442\u044C \u0444\u0438\u0433\u0443\u0440\u043E\u0439 \u0441 \u043F\u043E\u043B\u044F {from}.",
   coachHintDevelop: "\u041F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435 \u043D\u0430 \u0444\u0438\u0433\u0443\u0440\u0443 \u043D\u0430 {from}. \u041A\u0443\u0434\u0430 \u0435\u0451 \u043C\u043E\u0436\u043D\u043E \u0440\u0430\u0437\u0432\u0438\u0442\u044C?",
   coachMove: "\u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 {san} ({from} \u2192 {to}).",
+  coachPostPrompt: "\u041F\u0430\u0440\u0442\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0430. \u0422\u0440\u0435\u043D\u0435\u0440 \u043C\u043E\u0436\u0435\u0442 \u043E\u0446\u0435\u043D\u0438\u0442\u044C \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u044D\u0442\u043E\u0439 \u0438\u0433\u0440\u044B \u0438 \u0440\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C \u0441\u0438\u043B\u044C\u043D\u044B\u0435 \u0438 \u0441\u043B\u0430\u0431\u044B\u0435 \u0441\u0442\u043E\u0440\u043E\u043D\u044B.",
+  coachSummarize: "\u041F\u043E\u0434\u0432\u0435\u0441\u0442\u0438 \u0438\u0442\u043E\u0433\u0438",
+  coachSummarizing: "\u041F\u043E\u0434\u0432\u043E\u0436\u0443 \u0438\u0442\u043E\u0433\u0438 \u043F\u0430\u0440\u0442\u0438\u0438\u2026 {done} / {total}",
+  coachGameLevel: "\u042D\u0442\u0430 \u043F\u0430\u0440\u0442\u0438\u044F",
+  coachAccuracy: "\u0422\u043E\u0447\u043D\u043E\u0441\u0442\u044C",
+  coachVsBot: "\u0421\u043E\u043F\u0435\u0440\u043D\u0438\u043A {rating}",
+  coachYourRating: "\u0412\u0430\u0448 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 {rating}",
+  coachGoodTitle: "\u0427\u0442\u043E \u043F\u043E\u043B\u0443\u0447\u0438\u043B\u043E\u0441\u044C \u0445\u043E\u0440\u043E\u0448\u043E",
+  coachWorkTitle: "\u041D\u0430\u0434 \u0447\u0435\u043C \u043F\u043E\u0440\u0430\u0431\u043E\u0442\u0430\u0442\u044C",
   reviewVariation: "\u0412\u0430\u0440\u0438\u0430\u043D\u0442 \u0440\u0430\u0437\u0431\u043E\u0440\u0430 \xB7 {moves}",
   tipRetry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u0445\u043E\u0434 \u0431\u043E\u0442\u0430",
   tipUndo: "\u041E\u0442\u043C\u0435\u043D\u0438\u0442\u044C \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0445\u043E\u0434",
@@ -343,11 +365,12 @@ var ru = {
   tipPrevMove: "\u041F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0438\u0439 \u0445\u043E\u0434",
   tipNextMove: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0445\u043E\u0434",
   tipLivePosition: "\u041A \u0442\u0435\u043A\u0443\u0449\u0435\u0439 \u043F\u043E\u0437\u0438\u0446\u0438\u0438",
-  levelPrefix: "\u0423\u0440 ",
-  tipLevelCurrent: "\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u044D\u0442\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438: {current} \u0438\u0437 {max}",
+  levelPrefix: "",
+  tipLevelCurrent: "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u0432 \u044D\u0442\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438: {current}",
   tipLevelNextSame: "\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0435 \u043F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u0441\u044F \u043A \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u0439 \u043F\u0430\u0440\u0442\u0438\u0438",
-  tipLevelNext: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F: \u0443\u0440\u043E\u0432\u0435\u043D\u044C {next}",
-  tipLevelPick: "\u041A\u043E\u043B\u0435\u0441\u043E \u0438 \u043F\u0440\u0430\u0432\u0430\u044F \u043A\u043D\u043E\u043F\u043A\u0430 \u2014 \u0432\u044B\u0431\u0440\u0430\u0442\u044C \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C{streak}",
+  tipLevelNext: "\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F: \u0431\u043E\u0442 {next}",
+  tipPlayerRating: "\u0412\u0430\u0448 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u044B\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433: {rating}",
+  tipLevelPick: "\u041A\u043E\u043B\u0435\u0441\u043E \u0438 \u043F\u0440\u0430\u0432\u0430\u044F \u043A\u043D\u043E\u043F\u043A\u0430 \u2014 \u0432\u044B\u0431\u0440\u0430\u0442\u044C \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430{streak}",
   moveGrades: "\u041E\u0446\u0435\u043D\u043A\u0438 \u0445\u043E\u0434\u043E\u0432",
   gradePending: "\u041E\u0446\u0435\u043D\u0438\u0432\u0430\u044E\u2026",
   gradeRetry: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C \u043E\u0446\u0435\u043D\u043A\u0443",
@@ -430,37 +453,37 @@ var ru = {
   resignCost: " \u041F\u0430\u0440\u0442\u0438\u044F \u043F\u043E\u0439\u0434\u0451\u0442 \u0432 \u0441\u0447\u0451\u0442 \u043A\u0430\u043A \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435.",
   resignConfirm: "\u0421\u0434\u0430\u0442\u044C\u0441\u044F",
   resetStatsTitle: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0443?",
-  resetStatsBody: "\u0421\u0447\u0451\u0442 \u043F\u043E \u0432\u0441\u0435\u043C \u0443\u0440\u043E\u0432\u043D\u044F\u043C \u0431\u0443\u0434\u0435\u0442 \u0441\u0442\u0451\u0440\u0442, \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0435\u0433\u043E \u0431\u0443\u0434\u0435\u0442 \u043D\u0435\u043E\u0442\u043A\u0443\u0434\u0430.",
+  resetStatsBody: "\u0412\u0430\u0448 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u044B\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0438 \u0441\u0447\u0451\u0442 \u043F\u043E \u0432\u0441\u0435\u043C \u0441\u0442\u0443\u043F\u0435\u043D\u044F\u043C \u0431\u043E\u0442\u0430 \u0431\u0443\u0434\u0443\u0442 \u0441\u0442\u0451\u0440\u0442\u044B, \u0432\u0435\u0440\u043D\u0443\u0442\u044C \u0438\u0445 \u0431\u0443\u0434\u0435\u0442 \u043D\u0435\u043E\u0442\u043A\u0443\u0434\u0430.",
   resetStatsConfirm: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C",
-  adaptUp: "\u041F\u043E\u0431\u0435\u0434\u0430! \u0421\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u0431\u043E\u0442\u0430 \u043F\u043E\u0432\u044B\u0448\u0435\u043D\u0430 \u0434\u043E {to}.",
-  adaptDown: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435. \u0421\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u0431\u043E\u0442\u0430 \u043F\u043E\u043D\u0438\u0436\u0435\u043D\u0430 \u0434\u043E {to}.",
-  adaptDraw: "\u041D\u0438\u0447\u044C\u044F \u2014 \u0441\u0435\u0440\u0438\u044F \u043F\u0440\u0435\u0440\u0432\u0430\u043D\u0430, \u0441\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u043F\u0440\u0435\u0436\u043D\u044F\u044F.",
-  adaptMax: "\u041F\u043E\u0431\u0435\u0434\u0430! \u0421\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u0443\u0436\u0435 \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u0430\u044F ({max}).",
-  adaptMin: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435. \u0421\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u0443\u0436\u0435 \u043C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u0430\u044F ({min}).",
+  adaptUp: "\u041F\u043E\u0431\u0435\u0434\u0430! \u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u043F\u043E\u0432\u044B\u0448\u0435\u043D \u0434\u043E {to}.",
+  adaptDown: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435. \u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u043F\u043E\u043D\u0438\u0436\u0435\u043D \u0434\u043E {to}.",
+  adaptDraw: "\u041D\u0438\u0447\u044C\u044F \u2014 \u0441\u0435\u0440\u0438\u044F \u043F\u0440\u0435\u0440\u0432\u0430\u043D\u0430, \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u043F\u0440\u0435\u0436\u043D\u0438\u0439.",
+  adaptMax: "\u041F\u043E\u0431\u0435\u0434\u0430! \u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u0443\u0436\u0435 \u043C\u0430\u043A\u0441\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 ({max}).",
+  adaptMin: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435. \u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u0443\u0436\u0435 \u043C\u0438\u043D\u0438\u043C\u0430\u043B\u044C\u043D\u044B\u0439 ({min}).",
   adaptWinRun: "\u041F\u043E\u0431\u0435\u0434\u0430! \u041F\u043E\u0431\u0435\u0434 \u043F\u043E\u0434\u0440\u044F\u0434: {run} \u0438\u0437 {threshold}.",
   adaptLossRun: "\u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0435. \u041F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0439 \u043F\u043E\u0434\u0440\u044F\u0434: {run} \u0438\u0437 {threshold}.",
   streakWins: " \xB7 \u043F\u043E\u0431\u0435\u0434 \u043F\u043E\u0434\u0440\u044F\u0434: {run} \u0438\u0437 {threshold}",
   streakLosses: " \xB7 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0439 \u043F\u043E\u0434\u0440\u044F\u0434: {run} \u0438\u0437 {threshold}",
   record: "\u041F\u043E\u0431\u0435\u0434 {wins} \xB7 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0439 {losses} \xB7 \u043D\u0438\u0447\u044C\u0438\u0445 {draws}",
-  level1: "1 \u2014 \u0441\u043E\u0432\u0441\u0435\u043C \u043D\u043E\u0432\u0438\u0447\u043E\u043A, \u043F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u043E \u0437\u0435\u0432\u0430\u0435\u0442 \u0444\u0438\u0433\u0443\u0440\u044B",
-  level2: "2 \u2014 \u043E\u0447\u0435\u043D\u044C \u0441\u043B\u0430\u0431\u044B\u0439, \u043B\u0435\u0433\u043A\u043E \u043E\u0431\u044B\u0433\u0440\u0430\u0442\u044C",
-  level3: "3 \u2014 \u0432\u0438\u0434\u0438\u0442 \u043D\u0430 \u043E\u0434\u0438\u043D \u0445\u043E\u0434 \u0432\u043F\u0435\u0440\u0451\u0434, \u0437\u0435\u0432\u0430\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u043D\u044B",
-  level4: "4 \u2014 \u0441\u0447\u0438\u0442\u0430\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u043D\u044B, \u043D\u043E \u0447\u0430\u0441\u0442\u043E \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442 \u043D\u0435 \u043B\u0443\u0447\u0448\u0438\u0439 \u0445\u043E\u0434",
-  level5: "5 \u2014 \u0438\u0433\u0440\u0430\u0435\u0442 \u0440\u0430\u0437\u0443\u043C\u043D\u043E, \u0438\u043D\u043E\u0433\u0434\u0430 \u043E\u0448\u0438\u0431\u0430\u0435\u0442\u0441\u044F",
-  level6: "6 \u2014 \u043A\u0440\u0435\u043F\u043A\u0438\u0439 \u043B\u044E\u0431\u0438\u0442\u0435\u043B\u044C\u0441\u043A\u0438\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u0434\u0443\u043C\u0430\u0435\u0442 \u0434\u043E 1,5 \u0441",
-  level7: "7 \u2014 \u0432\u0441\u0435\u0433\u0434\u0430 \u0438\u0433\u0440\u0430\u0435\u0442 \u043B\u0443\u0447\u0448\u0438\u0439 \u043D\u0430\u0439\u0434\u0435\u043D\u043D\u044B\u0439 \u0445\u043E\u0434, \u0434\u043E 1,2 \u0441",
-  level8: "8 \u2014 \u0441\u0447\u0438\u0442\u0430\u0435\u0442 \u0433\u043B\u0443\u0431\u0436\u0435, \u0434\u0443\u043C\u0430\u0435\u0442 \u0434\u043E 2 \u0441",
-  level9: "9 \u2014 \u0442\u043E \u0436\u0435, \u043D\u043E \u0441 \u0437\u0430\u043F\u0430\u0441\u043E\u043C \u0432\u0440\u0435\u043C\u0435\u043D\u0438: \u0434\u043E 3 \u0441",
-  level10: "10 \u2014 \u043F\u043E\u0442\u043E\u043B\u043E\u043A \u0434\u0432\u0438\u0436\u043A\u0430: \u0434\u043E 4 \u0441 \u043D\u0430 \u0445\u043E\u0434, \u043A\u0440\u0435\u043F\u043A\u0438\u0439 \u043A\u043B\u0443\u0431\u043D\u044B\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C",
-  setDifficulty: "\u0421\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u043D\u043E\u0432\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438",
-  setAdaptive: "\u041F\u043E\u0434\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u0442\u044C \u0441\u043B\u043E\u0436\u043D\u043E\u0441\u0442\u044C \u043F\u043E\u0434 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442",
-  setAdaptiveDesc: "\u0423\u0440\u043E\u0432\u0435\u043D\u044C \u0434\u0432\u0438\u0433\u0430\u0435\u0442\u0441\u044F \u043D\u0430 \u0435\u0434\u0438\u043D\u0438\u0446\u0443, \u043A\u043E\u0433\u0434\u0430 \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043F\u043E\u0432\u0442\u043E\u0440\u044F\u0435\u0442\u0441\u044F \u043F\u043E\u0434\u0440\u044F\u0434. \u041D\u0438\u0447\u044C\u044F \u0438 \u043F\u0430\u0442 \u0441\u0435\u0440\u0438\u044E \u043F\u0440\u0435\u0440\u044B\u0432\u0430\u044E\u0442, \u043D\u043E \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043D\u0435 \u043C\u0435\u043D\u044F\u044E\u0442. \u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043F\u0440\u043E\u0448\u043B\u044B\u0445 \u043F\u043E\u0437\u0438\u0446\u0438\u0439 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0435\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043F\u0430\u0440\u0442\u0438\u0438.",
-  setThreshold: "\u041F\u0430\u0440\u0442\u0438\u0439 \u043F\u043E\u0434\u0440\u044F\u0434 \u0434\u043B\u044F \u0441\u043C\u0435\u043D\u044B \u0443\u0440\u043E\u0432\u043D\u044F",
-  threshold1: "1 \u2014 \u0443\u0440\u043E\u0432\u0435\u043D\u044C \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u043A\u0430\u0436\u0434\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438",
-  threshold2: "2 \u2014 \u0434\u0432\u0435 \u043F\u043E\u0431\u0435\u0434\u044B \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0434\u043D\u0438\u043C\u0430\u044E\u0442 \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u0434\u0432\u0430 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043E\u043F\u0443\u0441\u043A\u0430\u044E\u0442",
-  threshold3: "3 \u2014 \u0442\u0440\u0438 \u043F\u043E\u0431\u0435\u0434\u044B \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0434\u043D\u0438\u043C\u0430\u044E\u0442 \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u0442\u0440\u0438 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043E\u043F\u0443\u0441\u043A\u0430\u044E\u0442",
-  threshold4: "4 \u2014 \u0447\u0435\u0442\u044B\u0440\u0435 \u043F\u043E\u0431\u0435\u0434\u044B \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0434\u043D\u0438\u043C\u0430\u044E\u0442 \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u0447\u0435\u0442\u044B\u0440\u0435 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043E\u043F\u0443\u0441\u043A\u0430\u044E\u0442",
-  threshold5: "5 \u2014 \u043F\u044F\u0442\u044C \u043F\u043E\u0431\u0435\u0434 \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0434\u043D\u0438\u043C\u0430\u044E\u0442 \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u043F\u044F\u0442\u044C \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u0439 \u043E\u043F\u0443\u0441\u043A\u0430\u044E\u0442",
+  level1: "~250 \u2014 \u0441\u043E\u0432\u0441\u0435\u043C \u043D\u043E\u0432\u0438\u0447\u043E\u043A, \u043F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u043E \u0437\u0435\u0432\u0430\u0435\u0442 \u0444\u0438\u0433\u0443\u0440\u044B",
+  level2: "~400 \u2014 \u043D\u0430\u0447\u0438\u043D\u0430\u044E\u0449\u0438\u0439, \u043B\u0435\u0433\u043A\u043E \u043E\u0431\u044B\u0433\u0440\u0430\u0442\u044C",
+  level3: "~550 \u2014 \u0432\u0438\u0434\u0438\u0442 \u043D\u0430 \u0445\u043E\u0434 \u0432\u043F\u0435\u0440\u0451\u0434, \u0437\u0435\u0432\u0430\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u043D\u044B",
+  level4: "~750 \u2014 \u0441\u0447\u0438\u0442\u0430\u0435\u0442 \u0440\u0430\u0437\u043C\u0435\u043D\u044B, \u043D\u043E \u0447\u0430\u0441\u0442\u043E \u043E\u0448\u0438\u0431\u0430\u0435\u0442\u0441\u044F \u0441 \u0432\u044B\u0431\u043E\u0440\u043E\u043C",
+  level5: "~900 \u2014 \u0437\u043D\u0430\u0435\u0442 \u0431\u0430\u0437\u043E\u0432\u044B\u0439 \u0434\u0435\u0431\u044E\u0442, \u0438\u043D\u043E\u0433\u0434\u0430 \u043E\u0448\u0438\u0431\u0430\u0435\u0442\u0441\u044F",
+  level6: "~1100 \u2014 \u0441\u0440\u0435\u0434\u043D\u0438\u0439 \u043B\u044E\u0431\u0438\u0442\u0435\u043B\u044C, \u0434\u0443\u043C\u0430\u0435\u0442 \u0434\u043E 1,5 \u0441",
+  level7: "~1250 \u2014 \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0439 \u043B\u044E\u0431\u0438\u0442\u0435\u043B\u044C \u0431\u0435\u0437 \u043F\u0440\u043E\u0441\u0442\u044B\u0445 \u043F\u043E\u0434\u0430\u0440\u043A\u043E\u0432, \u0434\u043E 1,2 \u0441",
+  level8: "~1400 \u2014 \u0432\u0438\u0434\u0438\u0442 \u0434\u0432\u0443\u0445\u0445\u043E\u0434\u043E\u0432\u0443\u044E \u0442\u0430\u043A\u0442\u0438\u043A\u0443, \u0434\u0443\u043C\u0430\u0435\u0442 \u0434\u043E 2 \u0441",
+  level9: "~1500 \u2014 \u0441\u0438\u043B\u044C\u043D\u044B\u0439 \u043B\u044E\u0431\u0438\u0442\u0435\u043B\u044C, \u0441\u0447\u0438\u0442\u0430\u0435\u0442 \u0433\u043B\u0443\u0431\u0436\u0435: \u0434\u043E 3 \u0441",
+  level10: "~1650 \u2014 \u043F\u043E\u0442\u043E\u043B\u043E\u043A \u0434\u0432\u0438\u0436\u043A\u0430: \u043A\u0440\u0435\u043F\u043A\u0438\u0439 \u043A\u043B\u0443\u0431\u043D\u044B\u0439 \u0443\u0440\u043E\u0432\u0435\u043D\u044C, \u0434\u043E 4 \u0441",
+  setDifficulty: "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u0432 \u043D\u043E\u0432\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438",
+  setAdaptive: "\u041F\u043E\u0434\u0441\u0442\u0440\u0430\u0438\u0432\u0430\u0442\u044C \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u043F\u043E\u0434 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442",
+  setAdaptiveDesc: "\u0420\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u0441\u0434\u0432\u0438\u0433\u0430\u0435\u0442\u0441\u044F \u043D\u0430 \u0441\u0442\u0443\u043F\u0435\u043D\u044C, \u043A\u043E\u0433\u0434\u0430 \u043E\u0434\u0438\u043D \u0438 \u0442\u043E\u0442 \u0436\u0435 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043F\u043E\u0432\u0442\u043E\u0440\u044F\u0435\u0442\u0441\u044F \u043F\u043E\u0434\u0440\u044F\u0434. \u041D\u0438\u0447\u044C\u044F \u0438 \u043F\u0430\u0442 \u0441\u0435\u0440\u0438\u044E \u043F\u0440\u0435\u0440\u044B\u0432\u0430\u044E\u0442, \u043D\u043E \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u043D\u0435 \u043C\u0435\u043D\u044F\u044E\u0442. \u041F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043F\u0440\u043E\u0448\u043B\u044B\u0445 \u043F\u043E\u0437\u0438\u0446\u0438\u0439 \u043D\u0435 \u0438\u0437\u043C\u0435\u043D\u044F\u0435\u0442 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043F\u0430\u0440\u0442\u0438\u0438.",
+  setThreshold: "\u041F\u0430\u0440\u0442\u0438\u0439 \u043F\u043E\u0434\u0440\u044F\u0434 \u0434\u043B\u044F \u0441\u043C\u0435\u043D\u044B \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0430",
+  threshold1: "1 \u2014 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430 \u043C\u0435\u043D\u044F\u0435\u0442\u0441\u044F \u043F\u043E\u0441\u043B\u0435 \u043A\u0430\u0436\u0434\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438",
+  threshold2: "2 \u2014 \u0434\u0432\u0435 \u043F\u043E\u0431\u0435\u0434\u044B \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0432\u044B\u0448\u0430\u044E\u0442 \u0440\u0435\u0439\u0442\u0438\u043D\u0433, \u0434\u0432\u0430 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043F\u043E\u043D\u0438\u0436\u0430\u044E\u0442",
+  threshold3: "3 \u2014 \u0442\u0440\u0438 \u043F\u043E\u0431\u0435\u0434\u044B \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0432\u044B\u0448\u0430\u044E\u0442 \u0440\u0435\u0439\u0442\u0438\u043D\u0433, \u0442\u0440\u0438 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043F\u043E\u043D\u0438\u0436\u0430\u044E\u0442",
+  threshold4: "4 \u2014 \u0447\u0435\u0442\u044B\u0440\u0435 \u043F\u043E\u0431\u0435\u0434\u044B \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0432\u044B\u0448\u0430\u044E\u0442 \u0440\u0435\u0439\u0442\u0438\u043D\u0433, \u0447\u0435\u0442\u044B\u0440\u0435 \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043F\u043E\u043D\u0438\u0436\u0430\u044E\u0442",
+  threshold5: "5 \u2014 \u043F\u044F\u0442\u044C \u043F\u043E\u0431\u0435\u0434 \u043F\u043E\u0434\u0440\u044F\u0434 \u043F\u043E\u0432\u044B\u0448\u0430\u044E\u0442 \u0440\u0435\u0439\u0442\u0438\u043D\u0433, \u043F\u044F\u0442\u044C \u043F\u043E\u0440\u0430\u0436\u0435\u043D\u0438\u044F \u043F\u043E\u043D\u0438\u0436\u0430\u044E\u0442",
   setColor: "\u0426\u0432\u0435\u0442 \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E",
   setColorDesc: "\u041A\u0430\u043A\u0438\u043C \u0446\u0432\u0435\u0442\u043E\u043C \u0438\u0433\u0440\u0430\u0442\u044C \u0432 \u043D\u043E\u0432\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438 (\xAB\u0421\u043B\u0443\u0447\u0430\u0439\u043D\u043E\xBB \u0432\u044B\u0431\u0438\u0440\u0430\u0435\u0442 \u043F\u0440\u0438 \u043A\u0430\u0436\u0434\u043E\u0439 \u043D\u043E\u0432\u043E\u0439 \u0438\u0433\u0440\u0435).",
   optWhite: "\u0411\u0435\u043B\u044B\u0435",
@@ -493,11 +516,14 @@ var ru = {
   setSoundsDesc: "\u041C\u044F\u0433\u043A\u0438\u0435 \u0437\u0432\u0443\u043A\u0438 \u0445\u043E\u0434\u043E\u0432, \u0432\u0437\u044F\u0442\u0438\u0439, \u0448\u0430\u0445\u0430 \u0438 \u043E\u043A\u043E\u043D\u0447\u0430\u043D\u0438\u044F \u043F\u0430\u0440\u0442\u0438\u0438.",
   setVolume: "\u0413\u0440\u043E\u043C\u043A\u043E\u0441\u0442\u044C \u0437\u0432\u0443\u043A\u043E\u0432",
   headStats: "\u0421\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0430",
-  statsEmpty: "\u041D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0437\u0430\u043A\u043E\u043D\u0447\u0435\u043D\u043D\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442. \u0421\u0447\u0451\u0442 \u043F\u043E\u044F\u0432\u0438\u0442\u0441\u044F \u0437\u0434\u0435\u0441\u044C \u0441\u0430\u043C.",
-  statsLevel: "\u0423\u0440\u043E\u0432\u0435\u043D\u044C {level}",
+  statsEmpty: "\u041D\u0438 \u043E\u0434\u043D\u043E\u0439 \u0437\u0430\u043A\u043E\u043D\u0447\u0435\u043D\u043D\u043E\u0439 \u043F\u0430\u0440\u0442\u0438\u0438 \u043F\u043E\u043A\u0430 \u043D\u0435\u0442. \u0412\u0430\u0448 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u044B\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0438 \u0441\u0447\u0451\u0442 \u043F\u043E\u044F\u0432\u044F\u0442\u0441\u044F \u0437\u0434\u0435\u0441\u044C \u0441\u0430\u043C\u0438.",
+  statsPlayerRating: "\u0412\u0430\u0448 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u044B\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433: {rating}",
+  statsPlayerRatingDesc: "\u041E\u0440\u0438\u0435\u043D\u0442\u0438\u0440 \u043D\u0430 \u0448\u043A\u0430\u043B\u0443 Chess.com (\u0440\u0430\u043F\u0438\u0434) \u043F\u043E {games} \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u044B\u043C \u043F\u0430\u0440\u0442\u0438\u044F\u043C.",
+  statsPlayerProvisionalDesc: "\u041F\u0440\u0435\u0434\u0432\u0430\u0440\u0438\u0442\u0435\u043B\u044C\u043D\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430 Chess.com ({games} \u0438\u0437 {needed} \u043A\u0430\u043B\u0438\u0431\u0440\u043E\u0432\u043E\u0447\u043D\u044B\u0445 \u043F\u0430\u0440\u0442\u0438\u0439).",
+  statsLevel: "\u0411\u043E\u0442 {rating}",
   statsTotal: "\u0412\u0441\u0435\u0433\u043E",
   setReset: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u0442\u0430\u0442\u0438\u0441\u0442\u0438\u043A\u0443",
-  setResetDesc: "\u0421\u0442\u0438\u0440\u0430\u0435\u0442 \u0441\u0447\u0451\u0442 \u043F\u043E \u0432\u0441\u0435\u043C \u0443\u0440\u043E\u0432\u043D\u044F\u043C. \u0422\u0435\u043A\u0443\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432 \u043D\u0435 \u0442\u0440\u043E\u0433\u0430\u0435\u0442.",
+  setResetDesc: "\u0421\u0442\u0438\u0440\u0430\u0435\u0442 \u0432\u0430\u0448 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u044B\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0438 \u0441\u0447\u0451\u0442 \u043F\u043E \u0432\u0441\u0435\u043C \u0441\u0442\u0443\u043F\u0435\u043D\u044F\u043C \u0431\u043E\u0442\u0430. \u0422\u0435\u043A\u0443\u0449\u0443\u044E \u0441\u0435\u0440\u0438\u044E \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432 \u043D\u0435 \u0442\u0440\u043E\u0433\u0430\u0435\u0442.",
   btnReset: "\u0421\u0431\u0440\u043E\u0441\u0438\u0442\u044C"
 };
 function t(key, vars) {
@@ -590,6 +616,9 @@ var DEFAULT_SETTINGS = {
   adaptiveThreshold: 3,
   resultStreak: 0,
   levelStats: {},
+  playerRating: null,
+  ratedGames: 0,
+  coachHistory: [],
   solvedPuzzles: [],
   failedPuzzles: [],
   puzzleSeries: { active: null, history: [] },
@@ -665,6 +694,179 @@ var DIFFICULTY_PROFILES = {
   9: { depth: 5, timeBudgetMs: 3e3, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true },
   10: { depth: 6, timeBudgetMs: 4e3, quiescence: true, topN: 1, blunderChance: 0, blunderPoolFraction: 0, openingBook: true }
 };
+
+// src/rating.ts
+var BOT_RATINGS = {
+  1: 250,
+  2: 400,
+  3: 550,
+  4: 750,
+  5: 900,
+  6: 1100,
+  7: 1250,
+  8: 1400,
+  9: 1500,
+  10: 1650
+};
+var MIN_PLAYER_RATING = 150;
+var MAX_PLAYER_RATING = 1950;
+var PROVISIONAL_GAMES = 5;
+var MAX_COACH_HISTORY = 20;
+var VALID_COACH_TAGS = /* @__PURE__ */ new Set([
+  "strongOpening",
+  "strongMiddlegame",
+  "strongEndgame",
+  "cleanConversion",
+  "tacticalFinds",
+  "noBlunders",
+  "resilience",
+  "hangingMaterial",
+  "missedThreats",
+  "missedChances",
+  "weakOpening",
+  "weakMiddlegame",
+  "weakEndgame",
+  "blownLead",
+  "uncastledKing",
+  "timeout"
+]);
+function botRating(level) {
+  return BOT_RATINGS[clampDifficulty(level)];
+}
+function formatRating(rating, cappedAtTop = false) {
+  return `~${Math.round(rating)}${cappedAtTop ? "+" : ""}`;
+}
+function formatBotRating(level) {
+  return formatRating(botRating(level));
+}
+function formatRatingDelta(delta) {
+  const rounded = Math.round(delta);
+  if (rounded > 0)
+    return `+${rounded}`;
+  if (rounded < 0)
+    return `\u2212${Math.abs(rounded)}`;
+  return "0";
+}
+function expectedScore(player, opponent) {
+  return 1 / (1 + Math.pow(10, (opponent - player) / 400));
+}
+function totalGamesInStats(stats) {
+  let total = 0;
+  for (let level = MIN_DIFFICULTY; level <= MAX_DIFFICULTY; level++) {
+    const record = stats[level];
+    if (record)
+      total += record.wins + record.losses + record.draws;
+  }
+  return total;
+}
+function estimateRatingFromStats(stats, fallbackLevel = 5) {
+  let totalGames = 0;
+  let actualScore = 0;
+  let weightedOpponent = 0;
+  const entries = [];
+  for (let level = MIN_DIFFICULTY; level <= MAX_DIFFICULTY; level++) {
+    const record = stats[level];
+    if (!record)
+      continue;
+    const games = record.wins + record.losses + record.draws;
+    if (games <= 0)
+      continue;
+    const opp = BOT_RATINGS[level];
+    const score = record.wins + 0.5 * record.draws;
+    entries.push({ opp, games, score });
+    totalGames += games;
+    actualScore += score;
+    weightedOpponent += opp * games;
+  }
+  if (totalGames === 0)
+    return { rating: null, ratedGames: 0 };
+  const currentBot = botRating(fallbackLevel);
+  const gamesNearCurrent = entries.filter((e) => e.opp >= currentBot - 400).reduce((s, e) => s + e.games, 0);
+  let weightedGames = 0;
+  let weightedActual = 0;
+  let weightedOppSum = 0;
+  const weightedEntries = entries.map((entry) => {
+    const weight = gamesNearCurrent >= 6 && entry.opp < currentBot - 450 ? 0.35 : 1;
+    weightedGames += entry.games * weight;
+    weightedActual += entry.score * weight;
+    weightedOppSum += entry.opp * entry.games * weight;
+    return { ...entry, weight };
+  });
+  const priorAnchor = totalGames >= 3 ? weightedOppSum / weightedGames : currentBot;
+  const priorGames = 2;
+  const targetScore = weightedActual + 0.5 * priorGames;
+  let lo = MIN_PLAYER_RATING;
+  let hi = MAX_PLAYER_RATING;
+  for (let iter = 0; iter < 40; iter++) {
+    const mid = 0.5 * (lo + hi);
+    let predicted = priorGames * expectedScore(mid, priorAnchor);
+    for (const { opp, games, weight } of weightedEntries) {
+      const e = Math.min(0.9, Math.max(0.1, expectedScore(mid, opp)));
+      predicted += games * weight * e;
+    }
+    if (predicted < targetScore)
+      lo = mid;
+    else
+      hi = mid;
+  }
+  const rating = Math.min(MAX_PLAYER_RATING, Math.max(MIN_PLAYER_RATING, Math.round(0.5 * (lo + hi))));
+  return { rating, ratedGames: totalGames };
+}
+function updatePlayerRating(currentRating, ratedGames, botLevel, outcome) {
+  const opp = botRating(botLevel);
+  const games = Math.max(0, Math.trunc(ratedGames));
+  const base = currentRating !== null && Number.isFinite(currentRating) ? currentRating : Math.min(1400, Math.max(350, opp));
+  const score = outcome === "win" ? 1 : outcome === "draw" ? 0.5 : 0;
+  const expected = expectedScore(base, opp);
+  const k = games < PROVISIONAL_GAMES ? 44 : games < 20 ? 28 : 20;
+  const rawDelta = Math.round(k * (score - expected));
+  const next = Math.min(MAX_PLAYER_RATING, Math.max(MIN_PLAYER_RATING, Math.round(base + rawDelta)));
+  return {
+    rating: next,
+    ratedGames: games + 1,
+    delta: next - Math.round(base)
+  };
+}
+function sanitizePlayerRating(rawRating, rawGames, stats, fallbackLevel) {
+  const statsGames = totalGamesInStats(stats);
+  const parsedRating = rawRating === null || rawRating === void 0 ? null : Math.round(Number(rawRating));
+  const parsedGames = Math.round(Number(rawGames));
+  if (parsedRating !== null && Number.isFinite(parsedRating) && parsedRating >= MIN_PLAYER_RATING && parsedRating <= MAX_PLAYER_RATING) {
+    const games = Number.isFinite(parsedGames) && parsedGames > 0 ? parsedGames : Math.max(1, statsGames);
+    return { playerRating: parsedRating, ratedGames: games };
+  }
+  if (statsGames > 0) {
+    const seeded = estimateRatingFromStats(stats, fallbackLevel);
+    return { playerRating: seeded.rating, ratedGames: seeded.ratedGames };
+  }
+  return { playerRating: null, ratedGames: 0 };
+}
+function sanitizeCoachHistory(raw) {
+  if (!Array.isArray(raw))
+    return [];
+  const cleaned = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const item of raw) {
+    if (!item || typeof item !== "object")
+      continue;
+    const rec = item;
+    if (typeof rec.key !== "string" || !rec.key || seen.has(rec.key))
+      continue;
+    const bot = Math.round(Number(rec.botRating));
+    const acc = Math.round(Number(rec.accuracy));
+    if (!Number.isFinite(bot) || bot < 100 || bot > 2500)
+      continue;
+    if (!Number.isFinite(acc) || acc < 0 || acc > 100)
+      continue;
+    if (rec.outcome !== "win" && rec.outcome !== "loss" && rec.outcome !== "draw")
+      continue;
+    const gameRating = rec.gameRating === null || rec.gameRating === void 0 ? null : Number.isFinite(Number(rec.gameRating)) ? Math.min(2e3, Math.max(150, Math.round(Number(rec.gameRating)))) : null;
+    const tags = Array.isArray(rec.tags) ? [...new Set(rec.tags.filter((tag) => typeof tag === "string" && VALID_COACH_TAGS.has(tag)))] : [];
+    seen.add(rec.key);
+    cleaned.push({ key: rec.key.slice(0, 140), botRating: bot, gameRating, accuracy: acc, outcome: rec.outcome, tags });
+  }
+  return cleaned.slice(-MAX_COACH_HISTORY);
+}
 
 // src/settings.ts
 function describeThreshold(games) {
@@ -742,12 +944,18 @@ var ChessSettingTab = class extends import_obsidian3.PluginSettingTab {
     const stats = this.plugin.settings.levelStats;
     const levels = Object.keys(stats).map(Number).filter((level) => Number.isInteger(level)).sort((a, b) => a - b);
     new import_obsidian3.Setting(containerEl).setName(t("headStats")).setHeading();
-    if (levels.length === 0) {
+    const { playerRating, ratedGames } = this.plugin.settings;
+    if (levels.length === 0 && playerRating === null) {
       containerEl.createEl("p", {
         cls: "setting-item-description",
         text: t("statsEmpty")
       });
       return;
+    }
+    if (playerRating !== null) {
+      new import_obsidian3.Setting(containerEl).setName(t("statsPlayerRating", { rating: formatRating(playerRating) })).setDesc(
+        ratedGames < PROVISIONAL_GAMES ? t("statsPlayerProvisionalDesc", { games: ratedGames, needed: PROVISIONAL_GAMES }) : t("statsPlayerRatingDesc", { games: ratedGames })
+      );
     }
     const total = { wins: 0, losses: 0, draws: 0 };
     for (const level of levels) {
@@ -757,7 +965,7 @@ var ChessSettingTab = class extends import_obsidian3.PluginSettingTab {
       total.wins += record.wins;
       total.losses += record.losses;
       total.draws += record.draws;
-      new import_obsidian3.Setting(containerEl).setName(t("statsLevel", { level })).setDesc(describeRecord(record));
+      new import_obsidian3.Setting(containerEl).setName(t("statsLevel", { rating: formatBotRating(level) })).setDesc(describeRecord(record));
     }
     if (levels.length > 1) {
       new import_obsidian3.Setting(containerEl).setName(t("statsTotal")).setDesc(describeRecord(total));
@@ -772,6 +980,9 @@ var ChessSettingTab = class extends import_obsidian3.PluginSettingTab {
       if (!agreed)
         return;
       this.plugin.settings.levelStats = {};
+      this.plugin.settings.playerRating = null;
+      this.plugin.settings.ratedGames = 0;
+      this.plugin.settings.coachHistory = [];
       await this.plugin.saveSettings();
       this.display();
     }));
@@ -4776,7 +4987,7 @@ var GameController = class {
 };
 
 // src/view.ts
-var import_obsidian8 = require("obsidian");
+var import_obsidian9 = require("obsidian");
 
 // src/engine-board.ts
 var REQUIRED_INTERNALS = ["_moves", "_makeMove", "_undoMove"];
@@ -5606,6 +5817,9 @@ function addWoodImpact(out, sr, spec) {
   }
 }
 
+// src/game-coach.ts
+var import_obsidian5 = require("obsidian");
+
 // src/analysis-client.ts
 function aborted() {
   return new DOMException("Analysis cancelled", "AbortError");
@@ -5889,7 +6103,663 @@ function describeAnalysis(fen, analysis) {
   return ru2 ? `\u0414\u0432\u0438\u0436\u043E\u043A \u0440\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0443\u0435\u0442 ${best.san[0]}.` : `The engine recommends ${best.san[0]}.`;
 }
 
+// src/coach-summary.ts
+var MATERIAL_POINTS = {
+  p: 1,
+  n: 3,
+  b: 3,
+  r: 5,
+  q: 9,
+  k: 0
+};
+function formatPlyMove(move) {
+  const num = move.before.split(" ")[5] ?? "1";
+  return `${num}${move.color === "w" ? "." : "\u2026"}${move.san}`;
+}
+function lineToCp(line) {
+  if (line.mateIn !== null) {
+    if (line.mateIn > 0)
+      return Math.max(900, 1200 - line.mateIn * 15);
+    if (line.mateIn < 0)
+      return Math.min(-900, -1200 + Math.abs(line.mateIn) * 15);
+    return 0;
+  }
+  if (line.scoreCp !== null) {
+    return Math.max(-1200, Math.min(1200, line.scoreCp));
+  }
+  return 0;
+}
+function lineWinProb(line) {
+  if (line.mateIn !== null) {
+    if (line.mateIn > 0)
+      return 1 - Math.min(0.03, (line.mateIn - 1) * 3e-3);
+    if (line.mateIn < 0)
+      return Math.min(0.03, (Math.abs(line.mateIn) - 1) * 3e-3);
+    return 0.5;
+  }
+  if (line.scoreCp !== null) {
+    return 1 / (1 + Math.exp(-368208e-8 * line.scoreCp));
+  }
+  return 0.5;
+}
+function detectPhase(fen) {
+  const parts = fen.split(" ");
+  const placement = parts[0] ?? "";
+  const moveNum = Number(parts[5]) || 1;
+  let nonPawnMaterial = 0;
+  for (let i = 0; i < placement.length; i++) {
+    const ch = placement[i].toLowerCase();
+    if (ch === "n" || ch === "b")
+      nonPawnMaterial += 3;
+    else if (ch === "r")
+      nonPawnMaterial += 5;
+    else if (ch === "q")
+      nonPawnMaterial += 9;
+  }
+  if (nonPawnMaterial <= 24)
+    return "endgame";
+  if (moveNum <= 10)
+    return "opening";
+  return "middlegame";
+}
+function phaseName(phase, ru2) {
+  if (phase === "opening")
+    return ru2 ? "\u0414\u0435\u0431\u044E\u0442" : "Opening";
+  if (phase === "middlegame")
+    return ru2 ? "\u041C\u0438\u0442\u0442\u0435\u043B\u044C\u0448\u043F\u0438\u043B\u044C" : "Middlegame";
+  return ru2 ? "\u042D\u043D\u0434\u0448\u043F\u0438\u043B\u044C" : "Endgame";
+}
+function isHangingRefutation(move, analysis) {
+  const played = analysis.played?.san;
+  if (!played || played.length < 2)
+    return false;
+  try {
+    const board = new Chess(move.after);
+    const reply = board.move(played[1]);
+    if (!reply.captured)
+      return false;
+    const lost = MATERIAL_POINTS[reply.captured];
+    const gainedOnMove = move.captured ? MATERIAL_POINTS[move.captured] : 0;
+    if (played.length >= 3) {
+      const follow = board.move(played[2]);
+      if (follow.captured && follow.to === reply.to) {
+        const recovered = MATERIAL_POINTS[follow.captured];
+        return gainedOnMove + recovered < lost && (analysis.lossCp ?? 200) >= 140;
+      }
+    }
+    return lost > gainedOnMove || lost >= 1 && (analysis.lossCp ?? 200) >= 130;
+  } catch {
+    return false;
+  }
+}
+function isTacticalThreatRefutation(analysis, winLoss) {
+  const played = analysis.played;
+  if (!played)
+    return false;
+  if (played.mateIn !== null && played.mateIn < 0 && (analysis.best.mateIn === null || analysis.best.mateIn >= 0)) {
+    return true;
+  }
+  const reply = played.san[1] ?? "";
+  if (reply.endsWith("#"))
+    return true;
+  if (reply.endsWith("+") && winLoss >= 0.16)
+    return true;
+  return false;
+}
+function pickRecurringTrend(history, currentTags, botElo, ru2) {
+  if (history.length < 4)
+    return null;
+  const recent = history.slice(-10);
+  const weaknessAdvice = [
+    [
+      "hangingMaterial",
+      "\u0422\u0435\u043D\u0434\u0435\u043D\u0446\u0438\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u043F\u0430\u0440\u0442\u0438\u0439: \u0447\u0430\u0449\u0435 \u0432\u0441\u0435\u0433\u043E \u043E\u0447\u043A\u0438 \u0443\u0445\u043E\u0434\u044F\u0442 \u043D\u0430 \u043F\u043E\u0434\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0445 \u043F\u043E\u0434 \u0431\u043E\u0439 \u0444\u0438\u0433\u0443\u0440\u0430\u0445 \u2014 \u043F\u0435\u0440\u0435\u0434 \u0445\u043E\u0434\u043E\u043C \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0439\u0442\u0435 \u0432\u0441\u0435 \u043E\u0442\u0432\u0435\u0442\u043D\u044B\u0435 \u0432\u0437\u044F\u0442\u0438\u044F.",
+      "Recent pattern: most points slip away on hanging pieces \u2014 pause before each move to check your opponent's captures."
+    ],
+    [
+      "missedThreats",
+      "\u0422\u0435\u043D\u0434\u0435\u043D\u0446\u0438\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u043F\u0430\u0440\u0442\u0438\u0439: \u043D\u0435\u0440\u0435\u0434\u043A\u043E \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430\u044E\u0442\u0441\u044F \u0448\u0430\u0445\u0438 \u0438 \u0432\u0438\u043B\u043A\u0438 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u2014 \u043E\u0431\u0440\u0430\u0449\u0430\u0439\u0442\u0435 \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435 \u043D\u0430 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0435 \u043E\u0442\u0432\u0435\u0442\u044B \u0431\u043E\u0442\u0430.",
+      "Recent pattern: opponent checks and tactical threats often slip through \u2014 scan the bot's forcing replies first."
+    ],
+    [
+      "missedChances",
+      "\u0422\u0435\u043D\u0434\u0435\u043D\u0446\u0438\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u043F\u0430\u0440\u0442\u0438\u0439: \u0431\u043E\u0442 \u0440\u0435\u0433\u0443\u043B\u044F\u0440\u043D\u043E \u0434\u0430\u0451\u0442 \u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0448\u0430\u043D\u0441\u044B, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u043D\u0435\u0437\u0430\u043C\u0435\u0447\u0435\u043D\u043D\u044B\u043C\u0438 \u2014 \u0438\u0449\u0438\u0442\u0435 \u0448\u0430\u0445\u0438 \u0438 \u0432\u0437\u044F\u0442\u0438\u044F \u043F\u043E\u0441\u043B\u0435 \u0435\u0433\u043E \u043D\u0435\u0442\u043E\u0447\u043D\u043E\u0441\u0442\u0435\u0439.",
+      "Recent pattern: missed tactical chances come up often \u2014 look for checks and captures whenever the bot makes a loose move."
+    ],
+    [
+      "blownLead",
+      "\u0422\u0435\u043D\u0434\u0435\u043D\u0446\u0438\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u043F\u0430\u0440\u0442\u0438\u0439: \u0432\u044B \u0447\u0430\u0441\u0442\u043E \u043F\u0435\u0440\u0435\u0438\u0433\u0440\u044B\u0432\u0430\u0435\u0442\u0435 \u0431\u043E\u0442\u0430, \u043D\u043E \u0432\u044B\u043F\u0443\u0441\u043A\u0430\u0435\u0442\u0435 \u043F\u0435\u0440\u0435\u0432\u0435\u0441 \u2014 \u0432 \u0432\u044B\u0438\u0433\u0440\u0430\u043D\u043D\u043E\u0439 \u043F\u043E\u0437\u0438\u0446\u0438\u0438 \u0443\u043F\u0440\u043E\u0449\u0430\u0439\u0442\u0435 \u0438\u0433\u0440\u0443 \u0440\u0430\u0437\u043C\u0435\u043D\u0430\u043C\u0438 \u0444\u0438\u0433\u0443\u0440.",
+      "Recent pattern: you often build winning positions and let them slip \u2014 trade pieces to simplify once clearly ahead."
+    ],
+    [
+      "weakOpening",
+      "\u0422\u0435\u043D\u0434\u0435\u043D\u0446\u0438\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u043F\u0430\u0440\u0442\u0438\u0439: \u0442\u0440\u0443\u0434\u043D\u043E\u0441\u0442\u0438 \u043D\u0430\u0447\u0438\u043D\u0430\u044E\u0442\u0441\u044F \u0443\u0436\u0435 \u0432 \u0434\u0435\u0431\u044E\u0442\u0435 \u2014 \u0444\u043E\u043A\u0443\u0441\u0438\u0440\u0443\u0439\u0442\u0435\u0441\u044C \u043D\u0430 \u0431\u043E\u0440\u044C\u0431\u0435 \u0437\u0430 \u0446\u0435\u043D\u0442\u0440, \u0432\u044B\u0432\u043E\u0434\u0435 \u043B\u0451\u0433\u043A\u0438\u0445 \u0444\u0438\u0433\u0443\u0440 \u0438 \u0440\u0430\u043D\u043D\u0435\u0439 \u0440\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0435.",
+      "Recent pattern: trouble starts in the opening \u2014 focus on center control, minor-piece development, and early castling."
+    ],
+    [
+      "weakEndgame",
+      "\u0422\u0435\u043D\u0434\u0435\u043D\u0446\u0438\u044F \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0445 \u043F\u0430\u0440\u0442\u0438\u0439: \u043E\u0441\u043D\u043E\u0432\u043D\u044B\u0435 \u043F\u043E\u0442\u0435\u0440\u0438 \u043F\u0440\u0438\u0445\u043E\u0434\u044F\u0442\u0441\u044F \u043D\u0430 \u044D\u043D\u0434\u0448\u043F\u0438\u043B\u044C \u2014 \u0447\u0430\u0449\u0435 \u0432\u0435\u0434\u0438\u0442\u0435 \u043A\u043E\u0440\u043E\u043B\u044F \u0432 \u0446\u0435\u043D\u0442\u0440 \u0438 \u0431\u0435\u0440\u0435\u0433\u0438\u0442\u0435 \u043F\u0435\u0448\u043A\u0438.",
+      "Recent pattern: endgames cost the most points \u2014 centralize your king early and guard against outside passed pawns."
+    ]
+  ];
+  let topMatch = null;
+  for (const [tag, ruText, enText] of weaknessAdvice) {
+    const count = recent.filter((g) => g.tags.includes(tag)).length;
+    const threshold = Math.max(3, Math.ceil(recent.length * 0.45));
+    if (count >= threshold && (currentTags.includes(tag) || count >= Math.ceil(recent.length * 0.6))) {
+      if (!topMatch || count > topMatch.count) {
+        topMatch = { advice: ru2 ? ruText : enText, count };
+      }
+    }
+  }
+  if (topMatch)
+    return topMatch.advice;
+  const atOrAbove = recent.filter((g) => g.botRating >= botElo && g.gameRating !== null);
+  if (atOrAbove.length >= 4) {
+    const wins = atOrAbove.filter((g) => g.outcome === "win").length;
+    const avgPerf = atOrAbove.reduce((s, g) => s + (g.gameRating ?? 0), 0) / atOrAbove.length;
+    if (wins / atOrAbove.length >= 0.75 && avgPerf >= botElo + 140) {
+      return ru2 ? `\u041F\u043E \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u043C \u043F\u0430\u0440\u0442\u0438\u044F\u043C \u0432\u044B \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u043E \u043F\u0435\u0440\u0435\u0438\u0433\u0440\u044B\u0432\u0430\u0435\u0442\u0435 \u0443\u0440\u043E\u0432\u0435\u043D\u044C ${formatRating(botElo)} \u2014 \u043C\u043E\u0436\u043D\u043E \u0441\u043C\u0435\u043B\u043E \u043F\u043E\u0432\u044B\u0448\u0430\u0442\u044C \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430.` : `Across recent games you are consistently outplaying ${formatRating(botElo)} \u2014 consider raising the bot's rating.`;
+    }
+  }
+  return null;
+}
+function buildCoachSummary(input) {
+  const {
+    moves,
+    analyses,
+    humanColor,
+    outcome,
+    endReason,
+    botLevel,
+    openingName = null,
+    recentHistory = [],
+    finalFen = "",
+    locale
+  } = input;
+  const ru2 = locale === "ru";
+  const botElo = botRating(botLevel);
+  const entries = [];
+  for (let i = 0; i < moves.length && i < analyses.length; i++) {
+    const move = moves[i];
+    if (move.color !== humanColor)
+      continue;
+    const analysis = analyses[i];
+    if (!analysis)
+      continue;
+    const quality = analysis.quality ?? "good";
+    const exactMatch = quality === "book" || quality === "forced" || !analysis.played || analysis.best.san[0] === analysis.played.san[0];
+    const winLoss = exactMatch ? 0 : Math.max(0, lineWinProb(analysis.best) - lineWinProb(analysis.played));
+    const accuracy2 = exactMatch ? 100 : Math.max(0, Math.min(100, 103.1668 * Math.exp(-4.354 * winLoss) - 3.1669));
+    const beforeCp = lineToCp(analysis.best);
+    const afterCp = analysis.played ? lineToCp(analysis.played) : beforeCp;
+    entries.push({
+      ply: i + 1,
+      move,
+      label: formatPlyMove(move),
+      analysis,
+      quality,
+      phase: detectPhase(move.before),
+      winLoss,
+      accuracy: accuracy2,
+      beforeCp,
+      afterCp
+    });
+  }
+  const humanMoveCount = entries.length;
+  if (humanMoveCount === 0) {
+    return {
+      humanMoveCount: 0,
+      accuracy: null,
+      gameRating: null,
+      ratingCappedAtTop: false,
+      tooShortForRating: true,
+      headline: ru2 ? "\u041F\u0430\u0440\u0442\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0430\u0441\u044C \u0431\u0435\u0437 \u0432\u0430\u0448\u0438\u0445 \u0445\u043E\u0434\u043E\u0432 \u2014 \u043E\u0446\u0435\u043D\u0438\u0442\u044C \u0438\u0433\u0440\u0443 \u043F\u043E\u043A\u0430 \u043D\u0435\u043B\u044C\u0437\u044F." : "The game ended before you made a move \u2014 not enough play to rate.",
+      phases: [],
+      strengths: [],
+      improvements: [],
+      trendNote: null,
+      record: null
+    };
+  }
+  const meanAcc = entries.reduce((sum, e) => sum + e.accuracy, 0) / humanMoveCount;
+  const harmAcc = humanMoveCount / entries.reduce((sum, e) => sum + 1 / Math.max(15, e.accuracy), 0);
+  const accuracy = Math.round(0.6 * meanAcc + 0.4 * harmAcc);
+  const phases = [];
+  const phaseStats = {};
+  for (const phase of ["opening", "middlegame", "endgame"]) {
+    const bucket = entries.filter((e) => e.phase === phase);
+    if (!bucket.length)
+      continue;
+    const avg = Math.round(bucket.reduce((s, e) => s + e.accuracy, 0) / bucket.length);
+    const errors = bucket.filter((e) => e.quality === "mistake" || e.quality === "blunder" || e.quality === "miss").length;
+    phaseStats[phase] = { accuracy: avg, moves: bucket.length, errors };
+    if (bucket.length >= 2) {
+      phases.push({ phase, label: phaseName(phase, ru2), accuracy: avg, moves: bucket.length });
+    }
+  }
+  const matedEarly = humanMoveCount < 5 && outcome === "loss" && endReason === "mate";
+  const tooShortForRating = humanMoveCount < 5 && !matedEarly;
+  let gameRating = null;
+  let ratingCappedAtTop = false;
+  const bookCount = entries.filter((e) => e.quality === "book").length;
+  const blunders = entries.filter((e) => e.quality === "blunder");
+  const mistakes = entries.filter((e) => e.quality === "mistake");
+  const inaccuracies = entries.filter((e) => e.quality === "inaccuracy");
+  const misses = entries.filter((e) => e.quality === "miss");
+  if (matedEarly) {
+    gameRating = Math.min(botElo, 300);
+  } else if (!tooShortForRating) {
+    const active = entries.filter((e) => e.quality !== "book" && e.quality !== "forced");
+    const sample = active.length > 0 ? active : entries;
+    const meanLoss = sample.reduce((s, e) => s + e.winLoss, 0) / sample.length;
+    const blunderRate = blunders.length / humanMoveCount;
+    const effectiveLoss = meanLoss + blunderRate * 0.045;
+    const qualityRating = 1750 * Math.exp(-6.8 * effectiveLoss) + 120 + (bookCount >= 3 ? 25 : 0);
+    let anchor;
+    let cap;
+    let floor;
+    if (outcome === "win") {
+      anchor = botElo + 200;
+      cap = botElo + (humanMoveCount >= 16 && accuracy >= 86 ? 550 : 450);
+      floor = endReason === "mate" ? Math.max(250, botElo - 100) : 250;
+    } else if (outcome === "draw") {
+      anchor = botElo;
+      cap = botElo + 250;
+      floor = Math.max(250, botElo - 200);
+    } else {
+      const lastCp = entries[entries.length - 1]?.afterCp ?? -300;
+      const earlyResignPenalty = endReason === "resign" && lastCp > -80 ? 80 : 0;
+      anchor = Math.max(200, botElo - 200 - earlyResignPenalty);
+      cap = botElo + 50;
+      floor = 200;
+    }
+    const raw = 0.72 * qualityRating + 0.28 * anchor - (outcome === "loss" && endReason === "timeout" ? 30 : 0);
+    const clamped = Math.max(floor, Math.min(1650, cap, raw));
+    ratingCappedAtTop = raw >= 1625 && cap >= 1650;
+    gameRating = Math.max(200, Math.min(1650, Math.round(clamped / 50) * 50));
+  }
+  let headline;
+  if (tooShortForRating) {
+    headline = ru2 ? `\u041F\u0430\u0440\u0442\u0438\u044F \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u043A\u043E\u0440\u043E\u0442\u043A\u0430\u044F (${humanMoveCount} ${humanMoveCount === 1 ? "\u0445\u043E\u0434" : "\u0445\u043E\u0434\u0430"}) \u0434\u043B\u044F \u0447\u0435\u0441\u0442\u043D\u043E\u0439 \u043E\u0446\u0435\u043D\u043A\u0438 \u0443\u0440\u043E\u0432\u043D\u044F \xB7 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C ${accuracy}%.` : `Game too short (${humanMoveCount} ${humanMoveCount === 1 ? "move" : "moves"}) for a reliable rating \xB7 ${accuracy}% accuracy.`;
+  } else {
+    const ratingStr = formatRating(gameRating, ratingCappedAtTop);
+    headline = ru2 ? `\u042D\u0442\u0443 \u043F\u0430\u0440\u0442\u0438\u044E \u0432\u044B \u0441\u044B\u0433\u0440\u0430\u043B\u0438 \u043F\u0440\u0438\u043C\u0435\u0440\u043D\u043E \u043D\u0430 ${ratingStr} \xB7 \u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C ${accuracy}% (\u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A ${formatRating(botElo)}).` : `You played this game at roughly ${ratingStr} \xB7 ${accuracy}% accuracy (against ${formatRating(botElo)}).`;
+  }
+  const tags = [];
+  const strengths = [];
+  const improvements = [];
+  const highlights = entries.filter(
+    (e) => e.quality === "brilliant" || e.quality === "great" || e.quality === "onlyGood"
+  );
+  if (highlights.length > 0) {
+    const rank2 = (q) => q === "brilliant" ? 3 : q === "great" ? 2 : 1;
+    const star = [...highlights].sort((a, b) => rank2(b.quality) - rank2(a.quality))[0];
+    tags.push("tacticalFinds");
+    strengths.push({
+      text: star.quality === "brilliant" ? ru2 ? "\u0411\u043B\u0435\u0441\u0442\u044F\u0449\u0430\u044F \u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0430\u044F \u0436\u0435\u0440\u0442\u0432\u0430 \u2014 \u0443\u043A\u0440\u0430\u0448\u0435\u043D\u0438\u0435 \u043F\u0430\u0440\u0442\u0438\u0438:" : "Brilliant tactical sacrifice:" : star.quality === "great" ? ru2 ? "\u041E\u0442\u043B\u0438\u0447\u043D\u043E\u0435 \u0447\u0443\u0442\u044C\u0451 \u043D\u0430 \u043F\u0435\u0440\u0435\u043B\u043E\u043C\u043D\u044B\u0439 \u043C\u043E\u043C\u0435\u043D\u0442 \u2014 \u043D\u0430\u0448\u043B\u0438 \u0441\u0438\u043B\u044C\u043D\u044B\u0439 \u0445\u043E\u0434" : "Sharp sense for the turning point \u2014 found" : ru2 ? "\u0422\u043E\u0447\u043D\u044B\u0439 \u0440\u0430\u0441\u0447\u0451\u0442 \u0432 \u043A\u0440\u0438\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u043C\u043E\u043C\u0435\u043D\u0442 \u2014 \u043D\u0430\u0448\u043B\u0438 \u0435\u0434\u0438\u043D\u0441\u0442\u0432\u0435\u043D\u043D\u0443\u044E \u0437\u0430\u0449\u0438\u0442\u0443" : "Found the only holding move under pressure:",
+      ply: star.ply,
+      moveLabel: star.label
+    });
+  }
+  const openStat = phaseStats.opening;
+  const openingEntries = entries.filter((e) => e.phase === "opening");
+  const lastOpeningCp = openingEntries[openingEntries.length - 1]?.afterCp ?? 0;
+  if (openStat && openStat.moves >= 3 && openStat.accuracy >= 82 && openStat.errors === 0 && lastOpeningCp >= -55) {
+    tags.push("strongOpening");
+    strengths.push({
+      text: openingName ? ru2 ? `\u0423\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0439 \u0434\u0435\u0431\u044E\u0442 (${openingName}): \u0433\u0440\u0430\u043C\u043E\u0442\u043D\u043E \u0432\u044B\u0432\u0435\u043B\u0438 \u0444\u0438\u0433\u0443\u0440\u044B \u0438 \u0432\u044B\u0448\u043B\u0438 \u0438\u0437 \u043D\u0430\u0447\u0430\u043B\u0430 \u0431\u0435\u0437 \u043F\u0440\u043E\u0431\u043B\u0435\u043C.` : `Solid opening (${openingName}): clean development into a healthy position.` : ru2 ? `\u0425\u043E\u0440\u043E\u0448\u0438\u0439 \u0434\u0435\u0431\u044E\u0442 (\u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C ${openStat.accuracy}%): \u0430\u043A\u043A\u0443\u0440\u0430\u0442\u043D\u043E\u0435 \u0440\u0430\u0437\u0432\u0438\u0442\u0438\u0435 \u0431\u0435\u0437 \u0440\u0430\u043D\u043D\u0438\u0445 \u043F\u043E\u0442\u0435\u0440\u044C.` : `Sound opening play (${openStat.accuracy}% accuracy): smooth development with no early slips.`
+    });
+  }
+  const firstWinningIdx = entries.findIndex((e) => e.afterCp >= 280);
+  if (outcome === "win" && firstWinningIdx >= 0 && entries.length - firstWinningIdx >= 3 && entries.slice(firstWinningIdx).every((e) => e.quality !== "blunder" && e.afterCp >= 100)) {
+    tags.push("cleanConversion");
+    strengths.push({
+      text: ru2 ? "\u0423\u0432\u0435\u0440\u0435\u043D\u043D\u0430\u044F \u0440\u0435\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u044F: \u043F\u043E\u043B\u0443\u0447\u0438\u0432 \u0440\u0435\u0448\u0430\u044E\u0449\u0438\u0439 \u043F\u0435\u0440\u0435\u0432\u0435\u0441, \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u043E \u0434\u043E\u0432\u0435\u043B\u0438 \u043F\u0430\u0440\u0442\u0438\u044E \u0434\u043E \u043F\u043E\u0431\u0435\u0434\u044B \u0431\u0435\u0437 \u043A\u043E\u043D\u0442\u0440\u0438\u0433\u0440\u044B." : "Clean conversion: once clearly ahead, you closed out the game without allowing counterplay."
+    });
+  }
+  const minHumanCp = Math.min(...entries.map((e) => Math.min(e.beforeCp, e.afterCp)));
+  if (outcome === "win" && minHumanCp <= -240 || outcome === "draw" && minHumanCp <= -320) {
+    tags.push("resilience");
+    strengths.push({
+      text: ru2 ? "\u0423\u043F\u043E\u0440\u043D\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430: \u043D\u0435 \u0441\u0434\u0430\u043B\u0438\u0441\u044C \u0432 \u0442\u044F\u0436\u0451\u043B\u043E\u0439 \u043F\u043E\u0437\u0438\u0446\u0438\u0438 \u0438 \u0441\u0443\u043C\u0435\u043B\u0438 \u043F\u0435\u0440\u0435\u043B\u043E\u043C\u0438\u0442\u044C \u0438\u0433\u0440\u0443." : "Defensive resilience: you hung tough in a losing position and turned the game around."
+    });
+  }
+  const endStat = phaseStats.endgame;
+  if (strengths.length < 3 && endStat && endStat.moves >= 3 && endStat.accuracy >= 84 && !entries.some((e) => e.phase === "endgame" && e.quality === "blunder")) {
+    tags.push("strongEndgame");
+    strengths.push({
+      text: ru2 ? `\u0422\u043E\u0447\u043D\u044B\u0439 \u044D\u043D\u0434\u0448\u043F\u0438\u043B\u044C (\u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C ${endStat.accuracy}%): \u0433\u0440\u0430\u043C\u043E\u0442\u043D\u0430\u044F \u0442\u0435\u0445\u043D\u0438\u043A\u0430 \u0432 \u043A\u043E\u043D\u0446\u043E\u0432\u043A\u0435.` : `Accurate endgame play (${endStat.accuracy}% accuracy) in the final phase.`
+    });
+  }
+  const midStat = phaseStats.middlegame;
+  if (strengths.length < 3 && midStat && midStat.moves >= 4 && midStat.accuracy >= 82 && !entries.some((e) => e.phase === "middlegame" && e.quality === "blunder")) {
+    tags.push("strongMiddlegame");
+    strengths.push({
+      text: ru2 ? `\u041A\u0440\u0435\u043F\u043A\u0438\u0439 \u043C\u0438\u0442\u0442\u0435\u043B\u044C\u0448\u043F\u0438\u043B\u044C (\u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C ${midStat.accuracy}%): \u0443\u0432\u0435\u0440\u0435\u043D\u043D\u044B\u0435 \u0440\u0435\u0448\u0435\u043D\u0438\u044F \u0432 \u0441\u043B\u043E\u0436\u043D\u043E\u0439 \u0431\u043E\u0440\u044C\u0431\u0435.` : `Steady middlegame (${midStat.accuracy}% accuracy): good decisions in complex positions.`
+    });
+  }
+  if (strengths.length < 3 && blunders.length === 0 && humanMoveCount >= 8) {
+    tags.push("noBlunders");
+    strengths.push({
+      text: ru2 ? "\u0418\u0433\u0440\u0430 \u0431\u0435\u0437 \u0433\u0440\u0443\u0431\u044B\u0445 \u0437\u0435\u0432\u043A\u043E\u0432: \u0437\u0430 \u0432\u0441\u044E \u043F\u0430\u0440\u0442\u0438\u044E \u043D\u0435 \u0431\u044B\u043B\u043E \u043D\u0438 \u043E\u0434\u043D\u043E\u0433\u043E \u0445\u043E\u0434\u0430 \xAB??\xBB." : "Blunder-free discipline: not a single gross blunder across the game."
+    });
+  }
+  if (strengths.length === 0) {
+    const goodMove = [...entries].filter((e) => e.quality === "best" || e.quality === "excellent" || e.quality === "book").sort((a, b) => (b.phase !== "opening" ? 1 : 0) - (a.phase !== "opening" ? 1 : 0) || b.ply - a.ply)[0];
+    if (goodMove) {
+      strengths.push({
+        text: ru2 ? "\u041F\u043E \u0445\u043E\u0434\u0443 \u043F\u0430\u0440\u0442\u0438\u0438 \u0431\u044B\u043B\u0438 \u0445\u043E\u0440\u043E\u0448\u0438\u0435 \u0442\u043E\u0447\u043D\u044B\u0435 \u0440\u0435\u0448\u0435\u043D\u0438\u044F \u2014 \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440," : "You found accurate moves along the way, such as",
+        ply: goodMove.ply,
+        moveLabel: goodMove.label
+      });
+    } else {
+      strengths.push({
+        text: ru2 ? "\u0425\u043E\u0440\u043E\u0448\u0438\u0439 \u043C\u0430\u0442\u0435\u0440\u0438\u0430\u043B \u0434\u043B\u044F \u043F\u0440\u0430\u043A\u0442\u0438\u043A\u0438 \u2014 \u0440\u0430\u0437\u0431\u043E\u0440 \u043A\u043B\u044E\u0447\u0435\u0432\u044B\u0445 \u043E\u0448\u0438\u0431\u043E\u043A \u043D\u0438\u0436\u0435 \u043F\u043E\u0434\u0441\u043A\u0430\u0436\u0435\u0442, \u0433\u0434\u0435 \u0443\u0441\u0438\u043B\u0438\u0442\u044C \u0438\u0433\u0440\u0443." : "Useful practice game \u2014 checking the key turning points below will quickly sharpen your play."
+      });
+    }
+  }
+  const majorErrors = [...blunders, ...mistakes];
+  const hangingErrors = majorErrors.filter((e) => isHangingRefutation(e.move, e.analysis));
+  const threatErrors = majorErrors.filter((e) => !hangingErrors.includes(e) && isTacticalThreatRefutation(e.analysis, e.winLoss));
+  if (hangingErrors.length > 0) {
+    const worst = [...hangingErrors].sort((a, b) => b.winLoss - a.winLoss)[0];
+    tags.push("hangingMaterial");
+    improvements.push({
+      text: hangingErrors.length > 1 ? ru2 ? `\u041F\u043E\u0434\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u043D\u044B\u0435 \u0444\u0438\u0433\u0443\u0440\u044B \u0438\u043B\u0438 \u043D\u0435\u0432\u044B\u0433\u043E\u0434\u043D\u044B\u0435 \u0440\u0430\u0437\u043C\u0435\u043D\u044B (${hangingErrors.length}): \u043F\u0440\u043E\u0432\u0435\u0440\u044F\u0439\u0442\u0435 \u043E\u0442\u0432\u0435\u0442\u043D\u044B\u0435 \u0432\u0437\u044F\u0442\u0438\u044F, \u043A\u0430\u043A \u043F\u043E\u0441\u043B\u0435` : `Hanging pieces or losing trades (${hangingErrors.length}): check opponent captures after moves like` : ru2 ? "\u041E\u0441\u0442\u0430\u0432\u0438\u043B\u0438 \u043C\u0430\u0442\u0435\u0440\u0438\u0430\u043B \u043F\u043E\u0434 \u0431\u043E\u0435\u043C \u2014 \u0441\u0442\u043E\u0438\u043B\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043E\u0442\u0432\u0435\u0442\u043D\u043E\u0435 \u0432\u0437\u044F\u0442\u0438\u0435 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u043F\u043E\u0441\u043B\u0435" : "Left material open to an immediate capture after",
+      ply: worst.ply,
+      moveLabel: worst.label
+    });
+  }
+  if (threatErrors.length > 0) {
+    const worst = [...threatErrors].sort((a, b) => b.winLoss - a.winLoss)[0];
+    tags.push("missedThreats");
+    improvements.push({
+      text: ru2 ? "\u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0439 \u0448\u0430\u0445 \u0438\u043B\u0438 \u043C\u0430\u0442\u043E\u0432\u0430\u044F \u0443\u0433\u0440\u043E\u0437\u0430 \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0430 \u2014 \u043E\u0431\u0440\u0430\u0442\u0438\u0442\u0435 \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435 \u043D\u0430 \u0444\u043E\u0440\u0441\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442 \u043F\u043E\u0441\u043B\u0435" : "Overlooked a dangerous check or mating threat \u2014 watch the bot's forcing reply after",
+      ply: worst.ply,
+      moveLabel: worst.label
+    });
+  }
+  if (misses.length > 0 && improvements.length < 3) {
+    const priority = (e) => e.analysis.opportunity?.kind === "mate" ? 3 : e.analysis.opportunity?.kind === "advantage" ? 2 : 1;
+    const worstMiss = [...misses].sort((a, b) => priority(b) - priority(a) || b.winLoss - a.winLoss)[0];
+    tags.push("missedChances");
+    improvements.push({
+      text: misses.length > 1 ? ru2 ? `\u0423\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0435 \u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0448\u0430\u043D\u0441\u044B (${misses.length}): \u0431\u043E\u0442 \u043E\u0448\u0438\u0431\u0430\u043B\u0441\u044F \u0438 \u0434\u0430\u0432\u0430\u043B \u043F\u0435\u0440\u0435\u0432\u0435\u0441, \u043E\u0441\u043E\u0431\u0435\u043D\u043D\u043E \u043D\u0430 \u0445\u043E\u0434\u0443` : `Missed tactical opportunities (${misses.length}) when the bot slipped, notably at` : ru2 ? "\u0423\u043F\u0443\u0449\u0435\u043D\u043D\u044B\u0439 \u0442\u0430\u043A\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0448\u0430\u043D\u0441 \u043D\u0430\u043A\u0430\u0437\u0430\u0442\u044C \u043E\u0448\u0438\u0431\u043A\u0443 \u0431\u043E\u0442\u0430 \u043D\u0430 \u0445\u043E\u0434\u0443" : "Missed a tactical chance to punish the bot's slip at",
+      ply: worstMiss.ply,
+      moveLabel: worstMiss.label
+    });
+  }
+  const winningTurns = entries.filter((e) => e.beforeCp >= 280 || e.afterCp >= 280).length;
+  if (outcome !== "win" && winningTurns >= 2 && improvements.length < 3) {
+    tags.push("blownLead");
+    improvements.push({
+      text: ru2 ? "\u0420\u0435\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u044F \u043F\u0435\u0440\u0435\u0432\u0435\u0441\u0430: \u0443 \u0432\u0430\u0441 \u0431\u044B\u043B\u0430 \u0432\u044B\u0438\u0433\u0440\u0430\u043D\u043D\u0430\u044F \u043F\u043E\u0437\u0438\u0446\u0438\u044F, \u043D\u043E \u0438\u043D\u0438\u0446\u0438\u0430\u0442\u0438\u0432\u0443 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0443\u0434\u0435\u0440\u0436\u0430\u0442\u044C \u0434\u043E \u043A\u043E\u043D\u0446\u0430." : "Converting a lead: you built a winning advantage, but let it slip away later."
+    });
+  }
+  if (openStat && (openStat.errors >= 2 || openStat.moves >= 3 && openStat.accuracy < 65)) {
+    tags.push("weakOpening");
+    if (improvements.length < 3) {
+      improvements.push({
+        text: ru2 ? "\u041F\u043E\u0442\u0435\u0440\u0438 \u0432 \u0434\u0435\u0431\u044E\u0442\u0435: \u0441\u0442\u0430\u0440\u0430\u0439\u0442\u0435\u0441\u044C \u0431\u044B\u0441\u0442\u0440\u0435\u0435 \u0432\u044B\u0432\u043E\u0434\u0438\u0442\u044C \u043A\u043E\u043D\u0435\u0439 \u0438 \u0441\u043B\u043E\u043D\u043E\u0432 \u043A \u0446\u0435\u043D\u0442\u0440\u0443 \u0438 \u043D\u0435 \u043E\u0442\u043A\u043B\u0430\u0434\u044B\u0432\u0430\u0442\u044C \u0440\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0443." : "Opening difficulties: focus on developing knights and bishops toward the center and castling early."
+      });
+    }
+  } else {
+    const castled = entries.some((e) => e.move.isKingsideCastle() || e.move.isQueensideCastle());
+    const standardStart = moves[0]?.before.startsWith("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR") ?? false;
+    if (!castled && standardStart && humanMoveCount >= 14 && majorErrors.length >= 2) {
+      tags.push("uncastledKing");
+      if (improvements.length < 3) {
+        improvements.push({
+          text: ru2 ? "\u0411\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C \u043A\u043E\u0440\u043E\u043B\u044F: \u043A\u043E\u0440\u043E\u043B\u044C \u043E\u0441\u0442\u0430\u043B\u0441\u044F \u0431\u0435\u0437 \u0440\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0438, \u0447\u0442\u043E \u0434\u0430\u043B\u043E \u0441\u043E\u043F\u0435\u0440\u043D\u0438\u043A\u0443 \u043B\u0438\u0448\u043D\u0438\u0435 \u0437\u0430\u0446\u0435\u043F\u043A\u0438 \u0434\u043B\u044F \u0430\u0442\u0430\u043A\u0438." : "King safety: leaving your king uncastled gave the bot easier attacking targets."
+        });
+      }
+    }
+  }
+  if (endStat && endStat.moves >= 3 && endStat.accuracy < 68 && endStat.errors >= 1) {
+    tags.push("weakEndgame");
+    if (improvements.length < 3) {
+      improvements.push({
+        text: ru2 ? `\u041E\u0448\u0438\u0431\u043A\u0438 \u0432 \u044D\u043D\u0434\u0448\u043F\u0438\u043B\u0435 (\u0442\u043E\u0447\u043D\u043E\u0441\u0442\u044C ${endStat.accuracy}%): \u0430\u043A\u0442\u0438\u0432\u043D\u0435\u0435 \u043F\u043E\u0434\u043A\u043B\u044E\u0447\u0430\u0439\u0442\u0435 \u043A\u043E\u0440\u043E\u043B\u044F \u0438 \u0441\u043B\u0435\u0434\u0438\u0442\u0435 \u0437\u0430 \u043F\u0440\u043E\u0445\u043E\u0434\u043D\u044B\u043C\u0438 \u043F\u0435\u0448\u043A\u0430\u043C\u0438.` : `Endgame slips (${endStat.accuracy}% accuracy): activate your king early and calculate pawn races carefully.`
+      });
+    }
+  }
+  if (endReason === "timeout") {
+    tags.push("timeout");
+    if (improvements.length < 3) {
+      improvements.push({
+        text: ru2 ? "\u041A\u043E\u043D\u0442\u0440\u043E\u043B\u044C \u0432\u0440\u0435\u043C\u0435\u043D\u0438: \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u043E\u0441\u044C \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u0447\u0430\u0441\u0430\u0445 \u2014 \u0432 \u0441\u043B\u043E\u0436\u043D\u044B\u0445 \u043F\u043E\u0437\u0438\u0446\u0438\u044F\u0445 \u0432\u044B\u0431\u0438\u0440\u0430\u0439\u0442\u0435 \u043F\u0440\u043E\u0441\u0442\u044B\u0435 \u043A\u0440\u0435\u043F\u043A\u0438\u0435 \u0445\u043E\u0434\u044B \u0431\u0435\u0437 \u0434\u043E\u043B\u0433\u0438\u0445 \u043F\u0430\u0443\u0437." : "Time management: your flag fell \u2014 aim for practical, solid moves instead of burning all your clock in one spot."
+      });
+    }
+  }
+  if (improvements.length === 0 && majorErrors.length > 0) {
+    const worst = [...majorErrors].sort((a, b) => b.winLoss - a.winLoss)[0];
+    if (worst.phase === "middlegame")
+      tags.push("weakMiddlegame");
+    improvements.push({
+      text: ru2 ? "\u041F\u043E\u0442\u0435\u0440\u044F \u043F\u043E\u0437\u0438\u0446\u0438\u0438 \u043D\u0430 \u0440\u0430\u0441\u0447\u0451\u0442\u0435 \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u043E\u0432 \u2014 \u0441\u0430\u043C\u044B\u0439 \u0447\u0443\u0432\u0441\u0442\u0432\u0438\u0442\u0435\u043B\u044C\u043D\u044B\u0439 \u043F\u0440\u043E\u043C\u0430\u0445 \u0441\u043B\u0443\u0447\u0438\u043B\u0441\u044F \u043D\u0430 \u0445\u043E\u0434\u0443" : "Positional or calculation slip \u2014 the costliest turn was",
+      ply: worst.ply,
+      moveLabel: worst.label
+    });
+  }
+  if (improvements.length === 0 && inaccuracies.length > 0) {
+    const worstInacc = [...inaccuracies].sort((a, b) => b.winLoss - a.winLoss)[0];
+    improvements.push({
+      text: ru2 ? "\u0421\u0435\u0440\u044C\u0451\u0437\u043D\u044B\u0445 \u043F\u0440\u043E\u043C\u0430\u0445\u043E\u0432 \u043D\u0435 \u0431\u044B\u043B\u043E \u2014 \u043B\u0438\u0448\u044C \u043D\u0435\u0431\u043E\u043B\u044C\u0448\u0438\u0435 \u043F\u043E\u0437\u0438\u0446\u0438\u043E\u043D\u043D\u044B\u0435 \u043D\u0435\u0442\u043E\u0447\u043D\u043E\u0441\u0442\u0438, \u043D\u0430\u043F\u0440\u0438\u043C\u0435\u0440" : "No major mistakes \u2014 only small positional inaccuracies, such as",
+      ply: worstInacc.ply,
+      moveLabel: worstInacc.label
+    });
+  }
+  if (improvements.length === 0) {
+    improvements.push({
+      text: ru2 ? "\u0414\u0432\u0438\u0436\u043E\u043A \u043D\u0435 \u043D\u0430\u0448\u0451\u043B \u043E\u0448\u0438\u0431\u043E\u043A \u0432 \u0432\u0430\u0448\u0438\u0445 \u0445\u043E\u0434\u0430\u0445 \u2014 \u043E\u0442\u043B\u0438\u0447\u043D\u0430\u044F \u0446\u0435\u043B\u044C\u043D\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F! \u041C\u043E\u0436\u043D\u043E \u043F\u043E\u043F\u0440\u043E\u0431\u043E\u0432\u0430\u0442\u044C \u043F\u043E\u0432\u044B\u0441\u0438\u0442\u044C \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0431\u043E\u0442\u0430." : "The engine found no errors in your moves \u2014 a clean, complete game! Consider raising the bot's rating."
+    });
+  }
+  const recordKey = finalFen ? `${finalFen}|${moves.length}|${humanColor}` : "";
+  const record = !tooShortForRating && recordKey ? {
+    key: recordKey,
+    botRating: botElo,
+    gameRating,
+    accuracy,
+    outcome,
+    tags: [...new Set(tags)]
+  } : null;
+  const priorWithoutCurrent = record ? recentHistory.filter((item) => item.key !== record.key) : recentHistory;
+  const combinedHistory = record ? [...priorWithoutCurrent, record] : priorWithoutCurrent;
+  const trendNote = pickRecurringTrend(combinedHistory, tags, botElo, ru2);
+  return {
+    humanMoveCount,
+    accuracy,
+    gameRating,
+    ratingCappedAtTop,
+    tooShortForRating,
+    headline,
+    phases,
+    strengths: strengths.slice(0, 3),
+    improvements: improvements.slice(0, 3),
+    trendNote,
+    record
+  };
+}
+
+// src/opening-book.ts
+var BOOK_ENTRIES = [
+  // --- 1.e4 e5 ---
+  { line: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", en: "Ruy Lopez, Morphy Defence", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F, \u0437\u0430\u0449\u0438\u0442\u0430 \u041C\u043E\u0440\u0444\u0438" },
+  { line: "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6", en: "Ruy Lopez, Exchange", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F, \u0440\u0430\u0437\u043C\u0435\u043D\u043D\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  { line: "e4 e5 Nf3 Nc6 Bb5 Nf6", en: "Ruy Lopez, Berlin Defence", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F, \u0431\u0435\u0440\u043B\u0438\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6", en: "Italian Game", ru: "\u0418\u0442\u0430\u043B\u044C\u044F\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5", en: "Two Knights Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0434\u0432\u0443\u0445 \u043A\u043E\u043D\u0435\u0439" },
+  { line: "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6", en: "Scotch Game", ru: "\u0428\u043E\u0442\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4", en: "Petroff Defence", ru: "\u0420\u0443\u0441\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7", en: "Philidor Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0424\u0438\u043B\u0438\u0434\u043E\u0440\u0430" },
+  { line: "e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4", en: "Four Knights Game", ru: "\u0414\u0435\u0431\u044E\u0442 \u0447\u0435\u0442\u044B\u0440\u0451\u0445 \u043A\u043E\u043D\u0435\u0439" },
+  { line: "e4 e5 Nc3 Nf6 f4 d5", en: "Vienna Game", ru: "\u0412\u0435\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Bc4 Nf6 d3 Bc5", en: "Bishop's Opening", ru: "\u0414\u0435\u0431\u044E\u0442 \u0441\u043B\u043E\u043D\u0430" },
+  { line: "e4 e5 f4 exf4 Nf3 g5", en: "King's Gambit", ru: "\u041A\u043E\u0440\u043E\u043B\u0435\u0432\u0441\u043A\u0438\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  // --- 1.e4 c5 ---
+  { line: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6", en: "Sicilian, Najdorf", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u041D\u0430\u0439\u0434\u043E\u0440\u0444\u0430" },
+  { line: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6", en: "Sicilian, Dragon", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0434\u0440\u0430\u043A\u043E\u043D\u0430" },
+  { line: "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5", en: "Sicilian, Sveshnikov", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0421\u0432\u0435\u0448\u043D\u0438\u043A\u043E\u0432\u0430" },
+  { line: "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 d6", en: "Sicilian, Scheveningen", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0441\u0445\u0435\u0432\u0435\u043D\u0438\u043D\u0433\u0435\u043D\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  { line: "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7", en: "Closed Sicilian", ru: "\u0417\u0430\u043A\u0440\u044B\u0442\u0430\u044F \u0441\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6", en: "Sicilian, Alapin", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0410\u043B\u0430\u043F\u0438\u043D\u0430" },
+  { line: "e4 c5 Nf3 d6 Bb5+ Bd7", en: "Sicilian, Moscow Variation", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u043C\u043E\u0441\u043A\u043E\u0432\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  // --- 1.e4 e6 ---
+  { line: "e4 e6 d4 d5 Nc3 Bb4 e5 c5", en: "French, Winawer", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0412\u0438\u043D\u0430\u0432\u0435\u0440\u0430" },
+  { line: "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7", en: "French, Classical", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u043A\u043B\u0430\u0441\u0441\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  { line: "e4 e6 d4 d5 Nd2 c5 exd5 exd5", en: "French, Tarrasch", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0422\u0430\u0440\u0440\u0430\u0448\u0430" },
+  { line: "e4 e6 d4 d5 e5 c5 c3 Nc6", en: "French, Advance", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u043F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F" },
+  { line: "e4 e6 d4 d5 exd5 exd5 Nf3 Nf6", en: "French, Exchange", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0440\u0430\u0437\u043C\u0435\u043D\u043D\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  // --- 1.e4 c6 ---
+  { line: "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5", en: "Caro-Kann, Classical", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u043A\u043B\u0430\u0441\u0441\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  { line: "e4 c6 d4 d5 e5 Bf5 Nf3 e6", en: "Caro-Kann, Advance", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u043F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F" },
+  { line: "e4 c6 d4 d5 exd5 cxd5 c4 Nf6", en: "Caro-Kann, Panov Attack", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u0430\u0442\u0430\u043A\u0430 \u041F\u0430\u043D\u043E\u0432\u0430" },
+  { line: "e4 c6 Nf3 d5 Nc3 Bg4", en: "Caro-Kann, Two Knights", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0434\u0432\u0443\u0445 \u043A\u043E\u043D\u0435\u0439" },
+  // --- other replies to 1.e4 ---
+  { line: "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7", en: "Pirc Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041F\u0438\u0440\u0446\u0430-\u0423\u0444\u0438\u043C\u0446\u0435\u0432\u0430" },
+  { line: "e4 g6 d4 Bg7 Nc3 d6 Nf3 Nf6", en: "Modern Defence", ru: "\u0421\u043E\u0432\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "e4 Nf6 e5 Nd5 d4 d6 Nf3 g6", en: "Alekhine Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0410\u043B\u0435\u0445\u0438\u043D\u0430" },
+  { line: "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6", en: "Scandinavian Defence", ru: "\u0421\u043A\u0430\u043D\u0434\u0438\u043D\u0430\u0432\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  // --- 1.d4 d5 ---
+  { line: "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7", en: "Queen's Gambit Declined", ru: "\u041E\u0442\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "d4 d5 c4 dxc4 Nf3 Nf6 e3 e6", en: "Queen's Gambit Accepted", ru: "\u041F\u0440\u0438\u043D\u044F\u0442\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4", en: "Slav Defence", ru: "\u0421\u043B\u0430\u0432\u044F\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6", en: "Semi-Slav Defence", ru: "\u041F\u043E\u043B\u0443\u0441\u043B\u0430\u0432\u044F\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 d5 c4 e6 Nc3 c5", en: "Tarrasch Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0422\u0430\u0440\u0440\u0430\u0448\u0430" },
+  { line: "d4 d5 c4 e6 Nf3 Nf6 g3 Be7", en: "Catalan Opening", ru: "\u041A\u0430\u0442\u0430\u043B\u043E\u043D\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" },
+  { line: "d4 d5 Nf3 Nf6 Bf4 e6", en: "London System", ru: "\u041B\u043E\u043D\u0434\u043E\u043D\u0441\u043A\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430" },
+  // --- 1.d4 Nf6 ---
+  { line: "d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O", en: "Nimzo-Indian Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041D\u0438\u043C\u0446\u043E\u0432\u0438\u0447\u0430" },
+  { line: "d4 Nf6 c4 e6 Nf3 b6 g3 Ba6", en: "Queen's Indian Defence", ru: "\u041D\u043E\u0432\u043E\u0438\u043D\u0434\u0438\u0439\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6", en: "King's Indian Defence", ru: "\u0421\u0442\u0430\u0440\u043E\u0438\u043D\u0434\u0438\u0439\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5", en: "Gr\xFCnfeld Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0413\u0440\u044E\u043D\u0444\u0435\u043B\u044C\u0434\u0430" },
+  { line: "d4 Nf6 c4 c5 d5 b5", en: "Benko Gambit", ru: "\u0412\u043E\u043B\u0436\u0441\u043A\u0438\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "d4 Nf6 Nf3 g6 Bf4 Bg7", en: "London System", ru: "\u041B\u043E\u043D\u0434\u043E\u043D\u0441\u043A\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430" },
+  // --- Dutch ---
+  { line: "d4 f5 g3 Nf6 Bg2 g6", en: "Leningrad Dutch", ru: "\u0413\u043E\u043B\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u043B\u0435\u043D\u0438\u043D\u0433\u0440\u0430\u0434\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
+  { line: "d4 e6 c4 f5 Nc3 Nf6", en: "Dutch Defence", ru: "\u0413\u043E\u043B\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  // --- flank openings ---
+  { line: "c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5", en: "English, Four Knights", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0447\u0435\u0442\u044B\u0440\u0451\u0445 \u043A\u043E\u043D\u0435\u0439" },
+  { line: "c4 c5 Nf3 Nf6 Nc3 Nc6 g3 g6", en: "Symmetrical English", ru: "\u0421\u0438\u043C\u043C\u0435\u0442\u0440\u0438\u0447\u043D\u043E\u0435 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" },
+  { line: "c4 Nf6 Nc3 e6 e4 c5", en: "English, Mikenas Attack", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E, \u0430\u0442\u0430\u043A\u0430 \u041C\u0438\u043A\u0435\u043D\u0430\u0441\u0430" },
+  { line: "c4 e6 Nc3 d5 d4 Nf6", en: "Queen's Gambit Declined", ru: "\u041E\u0442\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "Nf3 d5 d4 Nf6 c4 e6", en: "Queen's Gambit Declined", ru: "\u041E\u0442\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "Nf3 Nf6 c4 g6 Nc3 d5", en: "R\xE9ti Opening", ru: "\u0414\u0435\u0431\u044E\u0442 \u0420\u0435\u0442\u0438" },
+  { line: "Nf3 c5 c4 Nc6 Nc3 g6", en: "English Opening", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" }
+];
+var OPENING_ROOTS = [
+  { line: "e4 e5", en: "Open Game", ru: "\u041E\u0442\u043A\u0440\u044B\u0442\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 Nc6 Bb5", en: "Ruy Lopez", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 Nc6 Bc4", en: "Italian Game", ru: "\u0418\u0442\u0430\u043B\u044C\u044F\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 Nc6 d4", en: "Scotch Game", ru: "\u0428\u043E\u0442\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 Nf3 Nf6", en: "Petroff Defence", ru: "\u0420\u0443\u0441\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "e4 e5 f4", en: "King's Gambit", ru: "\u041A\u043E\u0440\u043E\u043B\u0435\u0432\u0441\u043A\u0438\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "e4 c5", en: "Sicilian Defence", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "e4 e6", en: "French Defence", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "e4 c6", en: "Caro-Kann Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D" },
+  { line: "e4 d5", en: "Scandinavian Defence", ru: "\u0421\u043A\u0430\u043D\u0434\u0438\u043D\u0430\u0432\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "e4 Nf6", en: "Alekhine Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0410\u043B\u0435\u0445\u0438\u043D\u0430" },
+  { line: "e4 d6 d4 Nf6", en: "Pirc Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041F\u0438\u0440\u0446\u0430-\u0423\u0444\u0438\u043C\u0446\u0435\u0432\u0430" },
+  { line: "e4 g6", en: "Modern Defence", ru: "\u0421\u043E\u0432\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 d5", en: "Closed Game", ru: "\u0417\u0430\u043A\u0440\u044B\u0442\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
+  { line: "d4 d5 c4", en: "Queen's Gambit", ru: "\u0424\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
+  { line: "d4 d5 c4 c6", en: "Slav Defence", ru: "\u0421\u043B\u0430\u0432\u044F\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 Nf6", en: "Indian Defence", ru: "\u0418\u043D\u0434\u0438\u0439\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "d4 f5", en: "Dutch Defence", ru: "\u0413\u043E\u043B\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
+  { line: "c4", en: "English Opening", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" },
+  { line: "Nf3", en: "R\xE9ti Opening", ru: "\u0414\u0435\u0431\u044E\u0442 \u0420\u0435\u0442\u0438" }
+];
+var MAX_BOOK_PLY = 10;
+var namesByPosition = null;
+function positionKey(fen) {
+  return fen.split(" ", 4).join(" ");
+}
+function openingNames() {
+  if (namesByPosition)
+    return namesByPosition;
+  const map = /* @__PURE__ */ new Map();
+  const register = (entries, fullLineOnly) => {
+    for (const { line, en: en2, ru: ru2 } of entries) {
+      const chess = new Chess();
+      const sans = line.split(" ");
+      let ok = true;
+      for (let i = 0; i < sans.length; i++) {
+        try {
+          chess.move(sans[i]);
+        } catch {
+          ok = false;
+          break;
+        }
+        if (!fullLineOnly || i >= Math.min(3, sans.length - 1)) {
+          const ply = i + 1;
+          const key = positionKey(chess.fen());
+          const prior = map.get(key);
+          if (!prior || ply >= prior.ply)
+            map.set(key, { en: en2, ru: ru2, ply });
+        }
+      }
+      if (!ok)
+        continue;
+    }
+  };
+  register(OPENING_ROOTS, false);
+  register(BOOK_ENTRIES, true);
+  namesByPosition = map;
+  return map;
+}
+function detectOpening(chess, locale) {
+  const startFen = chess.getHeaders().FEN;
+  if (startFen && positionKey(startFen) !== "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -") {
+    return null;
+  }
+  const names = openingNames();
+  const history = chess.history();
+  if (history.length === 0)
+    return null;
+  const replay = new Chess();
+  const limit = Math.min(history.length, MAX_BOOK_PLY);
+  let found = null;
+  for (let i = 0; i < limit; i++) {
+    try {
+      replay.move(history[i]);
+    } catch {
+      break;
+    }
+    const match = names.get(positionKey(replay.fen()));
+    if (match)
+      found = match;
+  }
+  return found ? found[locale] : null;
+}
+
 // src/game-coach.ts
+function clearElement(el) {
+  const candidate = el;
+  if (typeof candidate.empty === "function")
+    candidate.empty();
+  else if (typeof candidate.replaceChildren === "function")
+    candidate.replaceChildren();
+  else if (Array.isArray(candidate.children))
+    candidate.children.length = 0;
+}
+function detectEndReason(c) {
+  if (c.timedOut)
+    return "timeout";
+  if (c.resigned)
+    return "resign";
+  if (c.chess.isCheckmate())
+    return "mate";
+  if (c.chess.isStalemate())
+    return "stalemate";
+  if (c.chess.isThreefoldRepetition())
+    return "repetition";
+  if (c.chess.isInsufficientMaterial())
+    return "insufficient";
+  if (c.chess.isDrawByFiftyMoves())
+    return "fifty";
+  return "draw";
+}
 function moveClueKey(position, move) {
   let key = "coachHintSource";
   if (move.san.endsWith("#"))
@@ -5910,12 +6780,13 @@ function moveClueKey(position, move) {
   return key;
 }
 var GameCoach = class {
-  constructor(host, board, controller, setEnabled, analyzePlayed, onRetried) {
+  constructor(host, board, controller, setEnabled, analyzePlayed, onRetried, context) {
     this.host = host;
     this.board = board;
     this.controller = controller;
     this.analyzePlayed = analyzePlayed;
     this.onRetried = onRetried;
+    this.context = context;
     this.client = new AnalysisClient();
     this.generation = 0;
     this.game = null;
@@ -5926,6 +6797,10 @@ var GameCoach = class {
     this.failed = null;
     this.loadingHint = false;
     this.enabled = false;
+    this.summaryState = null;
+    this.summaryRenderKey = "";
+    this.manualSummaryKey = "";
+    this.activePly = null;
     this.decision = null;
     this.kept = null;
     this.retryPosition = null;
@@ -5938,6 +6813,14 @@ var GameCoach = class {
     this.message = host.createDiv({ cls: "chess-coach-message", attr: { role: "status" } });
     this.action = host.createEl("button", { cls: "chess-coach-action" });
     this.action.addEventListener("click", () => {
+      if (this.controller.isGameOver) {
+        const key = this.finishedGameKey();
+        if (key) {
+          this.manualSummaryKey = key;
+          void this.summarizeFinishedGame(key, true);
+        }
+        return;
+      }
       if (this.failed === "feedback" && this.lastHuman)
         void this.feedback(this.lastHuman);
       else if (this.suggestion)
@@ -5949,9 +6832,53 @@ var GameCoach = class {
     this.choices.hidden = true;
     this.choices.createEl("button", { cls: "chess-coach-try", text: t("coachTryAnother"), attr: { type: "button" } }).addEventListener("click", () => this.decide(true));
     this.choices.createEl("button", { cls: "chess-coach-keep", text: t("coachKeepMove"), attr: { type: "button" } }).addEventListener("click", () => this.decide(false));
+    this.summaryEl = host.createDiv({ cls: "chess-coach-summary", attr: { role: "status" } });
+    this.summaryEl.hidden = true;
   }
-  sync(enabled, browsing) {
+  sync(enabled, browsing, practicing = false, viewedPly = null) {
     const c = this.controller;
+    this.activePly = viewedPly;
+    this.toggle.setText(t(enabled ? "coachOff" : "coachOn"));
+    this.toggle.setAttribute("aria-pressed", String(enabled));
+    if (c.isGameOver) {
+      this.enabled = enabled;
+      this.decision = null;
+      this.retryPosition = null;
+      this.choices.hidden = true;
+      this.host.removeClass("chess-coach-visual-hint");
+      if (this.suggestion || this.revealed) {
+        this.suggestion = null;
+        this.revealed = false;
+        this.paint();
+      }
+      const key = this.finishedGameKey();
+      if (practicing || !key) {
+        this.host.hidden = true;
+        return;
+      }
+      this.host.hidden = false;
+      const shouldRun = enabled || this.manualSummaryKey === key;
+      if (!shouldRun) {
+        if (this.summaryState)
+          this.clearSummary();
+        this.summaryEl.hidden = true;
+        this.message.hidden = false;
+        this.message.setText(t("coachPostPrompt"));
+        this.action.hidden = false;
+        this.action.disabled = false;
+        this.action.setText(t("coachSummarize"));
+        return;
+      }
+      if (!this.summaryState || this.summaryState.key !== key) {
+        void this.summarizeFinishedGame(key, false);
+        return;
+      }
+      this.syncPostGameView();
+      return;
+    }
+    if (this.summaryState) {
+      this.clearSummary();
+    }
     const previous = this.decision;
     this.decision = c.pendingCoachRetry;
     if (this.decision && this.decision !== previous) {
@@ -5962,13 +6889,12 @@ var GameCoach = class {
     if (!this.decision && this.retryPosition && (this.retryPosition.game !== c.chess || this.retryPosition.fen !== c.chess.fen())) {
       this.retryPosition = null;
     }
-    this.host.hidden = browsing || c.isGameOver;
+    this.host.hidden = browsing || practicing;
     const active = enabled && !this.host.hidden;
-    this.toggle.setText(t(enabled ? "coachOff" : "coachOn"));
-    this.toggle.setAttribute("aria-pressed", String(enabled));
     this.message.hidden = !active;
     this.action.hidden = !active;
     this.choices.hidden = !active || !this.decision;
+    this.summaryEl.hidden = true;
     if (!active) {
       if (this.game)
         this.reset();
@@ -6013,6 +6939,215 @@ var GameCoach = class {
       this.showGrade(previous.move, this.assessment.quality, this.assessment);
     }
     this.updateAction();
+  }
+  finishedGameKey() {
+    const c = this.controller;
+    if (!c.isGameOver || !c.outcome || c.historyLength === 0)
+      return "";
+    return `${c.chess.fen()}|${c.historyLength}|${c.humanColor}|${c.outcome}|${c.gameDifficulty}`;
+  }
+  clearSummary() {
+    this.generation++;
+    this.client.cancel();
+    this.summaryState = null;
+    this.summaryRenderKey = "";
+    this.manualSummaryKey = "";
+    clearElement(this.summaryEl);
+    this.summaryEl.hidden = true;
+  }
+  async analyzeHumanMoveForSummary(move, historyBefore, startFen) {
+    const cached = this.context?.peekAnalysis?.(move, historyBefore);
+    if (cached) {
+      try {
+        const res = await cached;
+        if (res?.quality)
+          return res;
+      } catch {
+      }
+    }
+    if (!this.context && this.analyzePlayed) {
+      return this.analyzePlayed(move, historyBefore);
+    }
+    const result = await this.client.analyze({
+      fen: move.before,
+      startFen,
+      playedSan: move.san,
+      sanHistory: historyBefore
+    });
+    if (result.quality && result.played && result.best.san.length) {
+      this.context?.rememberAnalysis?.(move, historyBefore, result);
+    }
+    return result;
+  }
+  async summarizeFinishedGame(key, forceRestart) {
+    if (!forceRestart && this.summaryState?.key === key && this.summaryState.status !== "failed") {
+      this.syncPostGameView();
+      return;
+    }
+    const c = this.controller;
+    const outcome = c.outcome;
+    if (!outcome)
+      return;
+    const generation = ++this.generation;
+    this.client.cancel();
+    const moves = c.chess.history({ verbose: true });
+    const sanHistory = moves.map((m) => m.san);
+    const startFen = c.chess.getHeaders().FEN;
+    const humanColor = c.humanColor;
+    const humanIndices = [];
+    for (let i = 0; i < moves.length; i++) {
+      if (moves[i].color === humanColor)
+        humanIndices.push(i);
+    }
+    this.summaryState = {
+      key,
+      status: "running",
+      done: 0,
+      total: humanIndices.length,
+      summary: null
+    };
+    this.summaryRenderKey = "";
+    this.syncPostGameView();
+    const analyses = new Array(moves.length);
+    try {
+      for (const idx of humanIndices) {
+        const result = await this.analyzeHumanMoveForSummary(moves[idx], sanHistory.slice(0, idx), startFen);
+        if (generation !== this.generation || this.summaryState?.key !== key)
+          return;
+        analyses[idx] = result;
+        this.summaryState.done++;
+        this.syncPostGameView();
+      }
+    } catch {
+      if (generation !== this.generation || this.summaryState?.key !== key)
+        return;
+      this.summaryState.status = "failed";
+      this.syncPostGameView();
+      return;
+    }
+    if (generation !== this.generation || this.summaryState?.key !== key)
+      return;
+    const locale = import_obsidian5.moment.locale() === "ru" ? "ru" : "en";
+    const openingName = detectOpening(c.chess, locale);
+    const summary = buildCoachSummary({
+      moves,
+      analyses,
+      humanColor,
+      outcome,
+      endReason: detectEndReason(c),
+      botLevel: c.gameDifficulty,
+      openingName,
+      recentHistory: this.context?.recentHistory?.() ?? [],
+      finalFen: c.chess.fen(),
+      locale
+    });
+    this.summaryState.status = "ready";
+    this.summaryState.summary = summary;
+    if (summary.record) {
+      this.context?.onRecordSummary?.(summary.record);
+    }
+    this.syncPostGameView();
+  }
+  syncPostGameView() {
+    const state = this.summaryState;
+    if (!state)
+      return;
+    this.choices.hidden = true;
+    if (state.status === "running") {
+      this.summaryEl.hidden = true;
+      this.action.hidden = true;
+      this.message.hidden = false;
+      this.message.setText(t("coachSummarizing", { done: state.done, total: state.total }));
+      return;
+    }
+    if (state.status === "failed" || !state.summary) {
+      this.summaryEl.hidden = true;
+      this.message.hidden = false;
+      this.message.setText(t("coachError"));
+      this.action.hidden = false;
+      this.action.disabled = false;
+      this.action.setText(t("coachRetry"));
+      return;
+    }
+    this.message.hidden = true;
+    this.action.hidden = true;
+    this.summaryEl.hidden = false;
+    const locale = import_obsidian5.moment.locale() === "ru" ? "ru" : "en";
+    const playerRating = this.context?.playerRating?.() ?? null;
+    const ratingDelta = this.controller.statsRecorded?.ratingDelta;
+    const renderKey = `${state.key}|${locale}|${playerRating ?? ""}|${ratingDelta ?? ""}|${this.activePly ?? ""}`;
+    if (renderKey === this.summaryRenderKey)
+      return;
+    this.summaryRenderKey = renderKey;
+    this.renderSummaryDom(state.summary, playerRating, ratingDelta);
+  }
+  renderSummaryDom(summary, playerRating, ratingDelta) {
+    clearElement(this.summaryEl);
+    const botElo = botRating(this.controller.gameDifficulty);
+    const verdict = this.summaryEl.createDiv({ cls: "chess-coach-verdict" });
+    if (!summary.tooShortForRating && summary.gameRating !== null) {
+      const badge = verdict.createDiv({ cls: "chess-coach-rating-badge" });
+      badge.createEl("span", { cls: "chess-coach-badge-label", text: t("coachGameLevel") });
+      badge.createEl("strong", {
+        cls: "chess-coach-badge-value",
+        text: formatRating(summary.gameRating, summary.ratingCappedAtTop)
+      });
+    }
+    if (summary.accuracy !== null) {
+      const accBadge = verdict.createDiv({ cls: "chess-coach-rating-badge" });
+      accBadge.createEl("span", { cls: "chess-coach-badge-label", text: t("coachAccuracy") });
+      accBadge.createEl("strong", { cls: "chess-coach-badge-value", text: `${summary.accuracy}%` });
+    }
+    const metaParts = [t("coachVsBot", { rating: formatRating(botElo) })];
+    if (playerRating !== null) {
+      const deltaStr = ratingDelta !== void 0 && ratingDelta !== 0 ? ` (${formatRatingDelta(ratingDelta)})` : "";
+      metaParts.push(t("coachYourRating", { rating: `${formatRating(playerRating)}${deltaStr}` }));
+    }
+    this.summaryEl.createDiv({ cls: "chess-coach-meta", text: metaParts.join(" \xB7 ") });
+    if (summary.tooShortForRating) {
+      this.summaryEl.createDiv({ cls: "chess-coach-short", text: summary.headline });
+    }
+    if (summary.phases.length > 0) {
+      const phaseRow = this.summaryEl.createDiv({ cls: "chess-coach-phases" });
+      for (const p of summary.phases) {
+        phaseRow.createEl("span", {
+          cls: "chess-coach-phase-pill",
+          text: `${p.label} ${p.accuracy}%`
+        });
+      }
+    }
+    const renderSection = (title, cls, bullets) => {
+      if (!bullets.length)
+        return;
+      const section = this.summaryEl.createDiv({ cls: `chess-coach-section ${cls}` });
+      section.createDiv({ cls: "chess-coach-section-title", text: title });
+      for (const item of bullets) {
+        const line = section.createDiv({ cls: "chess-coach-bullet" });
+        line.createEl("span", { text: item.text });
+        if (item.ply !== void 0 && item.moveLabel) {
+          if (this.context?.onSelectPly) {
+            const ply = item.ply;
+            const chip = line.createEl("button", {
+              cls: "chess-coach-move-chip",
+              text: item.moveLabel,
+              attr: { type: "button" }
+            });
+            if (this.activePly === ply) {
+              chip.addClass("active");
+              chip.setAttribute("aria-pressed", "true");
+            }
+            chip.addEventListener("click", () => this.context?.onSelectPly?.(ply));
+          } else {
+            line.createEl("span", { cls: "chess-coach-move-inline", text: ` ${item.moveLabel}` });
+          }
+        }
+      }
+    };
+    renderSection(t("coachGoodTitle"), "is-good", summary.strengths);
+    renderSection(t("coachWorkTitle"), "is-work", summary.improvements);
+    if (summary.trendNote) {
+      this.summaryEl.createDiv({ cls: "chess-coach-trend", text: summary.trendNote });
+    }
   }
   decide(retry) {
     const decision = this.decision;
@@ -6168,7 +7303,7 @@ var GameCoach = class {
 };
 
 // src/game-review.ts
-var import_obsidian5 = require("obsidian");
+var import_obsidian6 = require("obsidian");
 var labels = {
   start: ["Review game", "\u0420\u0430\u0437\u043E\u0431\u0440\u0430\u0442\u044C \u043F\u0430\u0440\u0442\u0438\u044E"],
   resume: ["Continue review", "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u0440\u0430\u0437\u0431\u043E\u0440"],
@@ -6214,16 +7349,17 @@ var flags = [
   ["miss", "misses"]
 ];
 function tr(key) {
-  return labels[key][import_obsidian5.moment.locale() === "ru" ? 1 : 0];
+  return labels[key][import_obsidian6.moment.locale() === "ru" ? 1 : 0];
 }
 function moveLabel(move) {
   const number = move.before.split(" ")[5];
   return `${number}${move.color === "w" ? "." : "\u2026"} ${move.san}`;
 }
 var GameReview = class {
-  constructor(host, showPosition) {
+  constructor(host, showPosition, cachePort) {
     this.host = host;
     this.showPosition = showPosition;
+    this.cachePort = cachePort;
     this.client = new AnalysisClient();
     this.token = 0;
     this.game = null;
@@ -6326,12 +7462,27 @@ var GameReview = class {
       while (this.results.length < this.moves.length) {
         const index = this.results.length;
         const move = this.moves[index];
-        const result = await this.client.analyze({
-          fen: move.before,
-          startFen: this.moves[0].before,
-          sanHistory: this.history.slice(0, index),
-          playedSan: move.san
-        });
+        const historyBefore = this.history.slice(0, index);
+        const cached = this.cachePort?.peekMove?.(move, historyBefore);
+        let result;
+        if (cached) {
+          try {
+            result = await cached;
+          } catch {
+            result = void 0;
+          }
+        }
+        if (!result) {
+          result = await this.client.analyze({
+            fen: move.before,
+            startFen: this.moves[0].before,
+            sanHistory: historyBefore,
+            playedSan: move.san
+          });
+          if (token === this.token && result.quality && result.played && result.best.san.length) {
+            this.cachePort?.rememberMove?.(move, historyBefore, result);
+          }
+        }
         if (token !== this.token)
           return;
         if (!result.quality || !result.played || !result.best.san.length)
@@ -6596,7 +7747,7 @@ var GameReview = class {
 };
 
 // src/puzzle-mode.ts
-var import_obsidian6 = require("obsidian");
+var import_obsidian7 = require("obsidian");
 
 // src/puzzle-data.json
 var puzzle_data_default = [
@@ -16904,7 +18055,7 @@ var labels2 = {
   keepSeries: ["Continue this series", "\u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C \u044D\u0442\u0443 \u0441\u0435\u0440\u0438\u044E"]
 };
 function t2(key) {
-  return labels2[key][import_obsidian6.moment.locale() === "ru" ? 1 : 0];
+  return labels2[key][import_obsidian7.moment.locale() === "ru" ? 1 : 0];
 }
 function levelFor(rating) {
   return rating < 1200 ? "easy" : rating < 1600 ? "medium" : "hard";
@@ -17260,7 +18411,7 @@ var PuzzleMode = class {
     this.displayedFailedCount = failedCount;
     this.displayedSolvedCount = this.solvedCount();
     if (details && filters) {
-      const locale = import_obsidian6.moment.locale() === "ru" ? "ru" : "en";
+      const locale = import_obsidian7.moment.locale() === "ru" ? "ru" : "en";
       const themeOptions = [["all", t2("allThemes")]];
       if (failedCount > 0 || this.theme === "mistakes") {
         themeOptions.push(["mistakes", `${t2("mistakesTheme")} (${failedCount})`]);
@@ -17315,7 +18466,7 @@ var PuzzleMode = class {
       if (history.length) {
         const date = new Date(history[history.length - 1].completedAt);
         score.createSpan({ cls: "chess-review-progress", text: `${t2("lastWin")} \xB7 ${date.toLocaleString(
-          import_obsidian6.moment.locale() === "ru" ? "ru-RU" : "en",
+          import_obsidian7.moment.locale() === "ru" ? "ru-RU" : "en",
           { dateStyle: "short", timeStyle: "short" }
         )}` });
       }
@@ -17388,7 +18539,7 @@ var PuzzleMode = class {
     }
   }
   renderThemes(parent, puzzle) {
-    const locale = import_obsidian6.moment.locale() === "ru" ? "ru" : "en";
+    const locale = import_obsidian7.moment.locale() === "ru" ? "ru" : "en";
     const themes = PUZZLE_THEMES.filter((theme) => puzzle.themes.includes(theme.key));
     if (themes.length)
       parent.createSpan({ cls: "chess-puzzle-themes", text: `${t2("theme")} \xB7 ${themes.map((theme) => theme[locale]).join(", ")}` });
@@ -17484,14 +18635,27 @@ var BoardAnalysis = class {
       playedSan: move.san,
       sanHistory: historyBefore
     });
-    this.cache.set(key, pending);
-    if (this.cache.size > 160)
-      this.cache.delete(this.cache.keys().next().value);
+    this.storeCache(key, pending);
     void pending.catch(() => {
       if (this.cache.get(key) === pending)
         this.cache.delete(key);
     });
     return pending;
+  }
+  /** Returns an already cached (or in-flight) analysis without starting a worker request. */
+  peekMove(move, historyBefore) {
+    return this.cache.get(JSON.stringify([move.before, historyBefore, move.san]));
+  }
+  /** Shares an analysis completed by the coach or game-review worker back into the board cache. */
+  rememberMove(move, historyBefore, result) {
+    const key = JSON.stringify([move.before, historyBefore, move.san]);
+    if (!this.cache.has(key))
+      this.storeCache(key, Promise.resolve(result));
+  }
+  storeCache(key, entry) {
+    this.cache.set(key, entry);
+    if (this.cache.size > 400)
+      this.cache.delete(this.cache.keys().next().value);
   }
   sync(game, position, last, historyPly, variation, flipped, humanColor = "w") {
     this.flipped = flipped;
@@ -17630,7 +18794,7 @@ var BoardAnalysis = class {
 };
 
 // src/evaluation-bar.ts
-var import_obsidian7 = require("obsidian");
+var import_obsidian8 = require("obsidian");
 var EvaluationBar = class {
   constructor(frame) {
     this.previous = "";
@@ -17642,7 +18806,7 @@ var EvaluationBar = class {
     this.sync(null, false);
   }
   sync(score, flipped, updating = false) {
-    const ru2 = import_obsidian7.moment.locale() === "ru";
+    const ru2 = import_obsidian8.moment.locale() === "ru";
     let whiteFraction = 0.5;
     let label;
     let meaning;
@@ -17692,172 +18856,22 @@ var EvaluationBar = class {
     this.bar.dataset.leader = leader;
     this.fill.style.height = `${whiteFraction * 100}%`;
     this.label.setText(label);
-    (0, import_obsidian7.setTooltip)(this.bar, message);
+    (0, import_obsidian8.setTooltip)(this.bar, message);
   }
 };
 
-// src/opening-book.ts
-var BOOK_ENTRIES = [
-  // --- 1.e4 e5 ---
-  { line: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", en: "Ruy Lopez, Morphy Defence", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F, \u0437\u0430\u0449\u0438\u0442\u0430 \u041C\u043E\u0440\u0444\u0438" },
-  { line: "e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6", en: "Ruy Lopez, Exchange", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F, \u0440\u0430\u0437\u043C\u0435\u043D\u043D\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  { line: "e4 e5 Nf3 Nc6 Bb5 Nf6", en: "Ruy Lopez, Berlin Defence", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F, \u0431\u0435\u0440\u043B\u0438\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6", en: "Italian Game", ru: "\u0418\u0442\u0430\u043B\u044C\u044F\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5", en: "Two Knights Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0434\u0432\u0443\u0445 \u043A\u043E\u043D\u0435\u0439" },
-  { line: "e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6", en: "Scotch Game", ru: "\u0428\u043E\u0442\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4", en: "Petroff Defence", ru: "\u0420\u0443\u0441\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7", en: "Philidor Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0424\u0438\u043B\u0438\u0434\u043E\u0440\u0430" },
-  { line: "e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4", en: "Four Knights Game", ru: "\u0414\u0435\u0431\u044E\u0442 \u0447\u0435\u0442\u044B\u0440\u0451\u0445 \u043A\u043E\u043D\u0435\u0439" },
-  { line: "e4 e5 Nc3 Nf6 f4 d5", en: "Vienna Game", ru: "\u0412\u0435\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Bc4 Nf6 d3 Bc5", en: "Bishop's Opening", ru: "\u0414\u0435\u0431\u044E\u0442 \u0441\u043B\u043E\u043D\u0430" },
-  { line: "e4 e5 f4 exf4 Nf3 g5", en: "King's Gambit", ru: "\u041A\u043E\u0440\u043E\u043B\u0435\u0432\u0441\u043A\u0438\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  // --- 1.e4 c5 ---
-  { line: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6", en: "Sicilian, Najdorf", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u041D\u0430\u0439\u0434\u043E\u0440\u0444\u0430" },
-  { line: "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6", en: "Sicilian, Dragon", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0434\u0440\u0430\u043A\u043E\u043D\u0430" },
-  { line: "e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5", en: "Sicilian, Sveshnikov", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0421\u0432\u0435\u0448\u043D\u0438\u043A\u043E\u0432\u0430" },
-  { line: "e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nf6 Nc3 d6", en: "Sicilian, Scheveningen", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0441\u0445\u0435\u0432\u0435\u043D\u0438\u043D\u0433\u0435\u043D\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  { line: "e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7", en: "Closed Sicilian", ru: "\u0417\u0430\u043A\u0440\u044B\u0442\u0430\u044F \u0441\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "e4 c5 c3 d5 exd5 Qxd5 d4 Nf6", en: "Sicilian, Alapin", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0410\u043B\u0430\u043F\u0438\u043D\u0430" },
-  { line: "e4 c5 Nf3 d6 Bb5+ Bd7", en: "Sicilian, Moscow Variation", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u043C\u043E\u0441\u043A\u043E\u0432\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  // --- 1.e4 e6 ---
-  { line: "e4 e6 d4 d5 Nc3 Bb4 e5 c5", en: "French, Winawer", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0412\u0438\u043D\u0430\u0432\u0435\u0440\u0430" },
-  { line: "e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7", en: "French, Classical", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u043A\u043B\u0430\u0441\u0441\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  { line: "e4 e6 d4 d5 Nd2 c5 exd5 exd5", en: "French, Tarrasch", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0422\u0430\u0440\u0440\u0430\u0448\u0430" },
-  { line: "e4 e6 d4 d5 e5 c5 c3 Nc6", en: "French, Advance", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u043F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F" },
-  { line: "e4 e6 d4 d5 exd5 exd5 Nf3 Nf6", en: "French, Exchange", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u0440\u0430\u0437\u043C\u0435\u043D\u043D\u044B\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  // --- 1.e4 c6 ---
-  { line: "e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5", en: "Caro-Kann, Classical", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u043A\u043B\u0430\u0441\u0441\u0438\u0447\u0435\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  { line: "e4 c6 d4 d5 e5 Bf5 Nf3 e6", en: "Caro-Kann, Advance", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u043F\u0440\u043E\u0434\u0432\u0438\u0436\u0435\u043D\u0438\u044F" },
-  { line: "e4 c6 d4 d5 exd5 cxd5 c4 Nf6", en: "Caro-Kann, Panov Attack", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u0430\u0442\u0430\u043A\u0430 \u041F\u0430\u043D\u043E\u0432\u0430" },
-  { line: "e4 c6 Nf3 d5 Nc3 Bg4", en: "Caro-Kann, Two Knights", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0434\u0432\u0443\u0445 \u043A\u043E\u043D\u0435\u0439" },
-  // --- other replies to 1.e4 ---
-  { line: "e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7", en: "Pirc Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041F\u0438\u0440\u0446\u0430-\u0423\u0444\u0438\u043C\u0446\u0435\u0432\u0430" },
-  { line: "e4 g6 d4 Bg7 Nc3 d6 Nf3 Nf6", en: "Modern Defence", ru: "\u0421\u043E\u0432\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "e4 Nf6 e5 Nd5 d4 d6 Nf3 g6", en: "Alekhine Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0410\u043B\u0435\u0445\u0438\u043D\u0430" },
-  { line: "e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6", en: "Scandinavian Defence", ru: "\u0421\u043A\u0430\u043D\u0434\u0438\u043D\u0430\u0432\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  // --- 1.d4 d5 ---
-  { line: "d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7", en: "Queen's Gambit Declined", ru: "\u041E\u0442\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "d4 d5 c4 dxc4 Nf3 Nf6 e3 e6", en: "Queen's Gambit Accepted", ru: "\u041F\u0440\u0438\u043D\u044F\u0442\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4", en: "Slav Defence", ru: "\u0421\u043B\u0430\u0432\u044F\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 d5 c4 c6 Nf3 Nf6 Nc3 e6", en: "Semi-Slav Defence", ru: "\u041F\u043E\u043B\u0443\u0441\u043B\u0430\u0432\u044F\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 d5 c4 e6 Nc3 c5", en: "Tarrasch Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0422\u0430\u0440\u0440\u0430\u0448\u0430" },
-  { line: "d4 d5 c4 e6 Nf3 Nf6 g3 Be7", en: "Catalan Opening", ru: "\u041A\u0430\u0442\u0430\u043B\u043E\u043D\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" },
-  { line: "d4 d5 Nf3 Nf6 Bf4 e6", en: "London System", ru: "\u041B\u043E\u043D\u0434\u043E\u043D\u0441\u043A\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430" },
-  // --- 1.d4 Nf6 ---
-  { line: "d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O", en: "Nimzo-Indian Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041D\u0438\u043C\u0446\u043E\u0432\u0438\u0447\u0430" },
-  { line: "d4 Nf6 c4 e6 Nf3 b6 g3 Ba6", en: "Queen's Indian Defence", ru: "\u041D\u043E\u0432\u043E\u0438\u043D\u0434\u0438\u0439\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 Nf6 c4 g6 Nc3 Bg7 e4 d6", en: "King's Indian Defence", ru: "\u0421\u0442\u0430\u0440\u043E\u0438\u043D\u0434\u0438\u0439\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5", en: "Gr\xFCnfeld Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0413\u0440\u044E\u043D\u0444\u0435\u043B\u044C\u0434\u0430" },
-  { line: "d4 Nf6 c4 c5 d5 b5", en: "Benko Gambit", ru: "\u0412\u043E\u043B\u0436\u0441\u043A\u0438\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "d4 Nf6 Nf3 g6 Bf4 Bg7", en: "London System", ru: "\u041B\u043E\u043D\u0434\u043E\u043D\u0441\u043A\u0430\u044F \u0441\u0438\u0441\u0442\u0435\u043C\u0430" },
-  // --- Dutch ---
-  { line: "d4 f5 g3 Nf6 Bg2 g6", en: "Leningrad Dutch", ru: "\u0413\u043E\u043B\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430, \u043B\u0435\u043D\u0438\u043D\u0433\u0440\u0430\u0434\u0441\u043A\u0438\u0439 \u0432\u0430\u0440\u0438\u0430\u043D\u0442" },
-  { line: "d4 e6 c4 f5 Nc3 Nf6", en: "Dutch Defence", ru: "\u0413\u043E\u043B\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  // --- flank openings ---
-  { line: "c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5", en: "English, Four Knights", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E, \u0432\u0430\u0440\u0438\u0430\u043D\u0442 \u0447\u0435\u0442\u044B\u0440\u0451\u0445 \u043A\u043E\u043D\u0435\u0439" },
-  { line: "c4 c5 Nf3 Nf6 Nc3 Nc6 g3 g6", en: "Symmetrical English", ru: "\u0421\u0438\u043C\u043C\u0435\u0442\u0440\u0438\u0447\u043D\u043E\u0435 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" },
-  { line: "c4 Nf6 Nc3 e6 e4 c5", en: "English, Mikenas Attack", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E, \u0430\u0442\u0430\u043A\u0430 \u041C\u0438\u043A\u0435\u043D\u0430\u0441\u0430" },
-  { line: "c4 e6 Nc3 d5 d4 Nf6", en: "Queen's Gambit Declined", ru: "\u041E\u0442\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "Nf3 d5 d4 Nf6 c4 e6", en: "Queen's Gambit Declined", ru: "\u041E\u0442\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0439 \u0444\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "Nf3 Nf6 c4 g6 Nc3 d5", en: "R\xE9ti Opening", ru: "\u0414\u0435\u0431\u044E\u0442 \u0420\u0435\u0442\u0438" },
-  { line: "Nf3 c5 c4 Nc6 Nc3 g6", en: "English Opening", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" }
-];
-var OPENING_ROOTS = [
-  { line: "e4 e5", en: "Open Game", ru: "\u041E\u0442\u043A\u0440\u044B\u0442\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 Nc6 Bb5", en: "Ruy Lopez", ru: "\u0418\u0441\u043F\u0430\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 Nc6 Bc4", en: "Italian Game", ru: "\u0418\u0442\u0430\u043B\u044C\u044F\u043D\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 Nc6 d4", en: "Scotch Game", ru: "\u0428\u043E\u0442\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 Nf3 Nf6", en: "Petroff Defence", ru: "\u0420\u0443\u0441\u0441\u043A\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "e4 e5 f4", en: "King's Gambit", ru: "\u041A\u043E\u0440\u043E\u043B\u0435\u0432\u0441\u043A\u0438\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "e4 c5", en: "Sicilian Defence", ru: "\u0421\u0438\u0446\u0438\u043B\u0438\u0430\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "e4 e6", en: "French Defence", ru: "\u0424\u0440\u0430\u043D\u0446\u0443\u0437\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "e4 c6", en: "Caro-Kann Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041A\u0430\u0440\u043E-\u041A\u0430\u043D\u043D" },
-  { line: "e4 d5", en: "Scandinavian Defence", ru: "\u0421\u043A\u0430\u043D\u0434\u0438\u043D\u0430\u0432\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "e4 Nf6", en: "Alekhine Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u0410\u043B\u0435\u0445\u0438\u043D\u0430" },
-  { line: "e4 d6 d4 Nf6", en: "Pirc Defence", ru: "\u0417\u0430\u0449\u0438\u0442\u0430 \u041F\u0438\u0440\u0446\u0430-\u0423\u0444\u0438\u043C\u0446\u0435\u0432\u0430" },
-  { line: "e4 g6", en: "Modern Defence", ru: "\u0421\u043E\u0432\u0440\u0435\u043C\u0435\u043D\u043D\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 d5", en: "Closed Game", ru: "\u0417\u0430\u043A\u0440\u044B\u0442\u0430\u044F \u043F\u0430\u0440\u0442\u0438\u044F" },
-  { line: "d4 d5 c4", en: "Queen's Gambit", ru: "\u0424\u0435\u0440\u0437\u0435\u0432\u044B\u0439 \u0433\u0430\u043C\u0431\u0438\u0442" },
-  { line: "d4 d5 c4 c6", en: "Slav Defence", ru: "\u0421\u043B\u0430\u0432\u044F\u043D\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 Nf6", en: "Indian Defence", ru: "\u0418\u043D\u0434\u0438\u0439\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "d4 f5", en: "Dutch Defence", ru: "\u0413\u043E\u043B\u043B\u0430\u043D\u0434\u0441\u043A\u0430\u044F \u0437\u0430\u0449\u0438\u0442\u0430" },
-  { line: "c4", en: "English Opening", ru: "\u0410\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u043E\u0435 \u043D\u0430\u0447\u0430\u043B\u043E" },
-  { line: "Nf3", en: "R\xE9ti Opening", ru: "\u0414\u0435\u0431\u044E\u0442 \u0420\u0435\u0442\u0438" }
-];
-var MAX_BOOK_PLY = 10;
-var namesByPosition = null;
-function positionKey(fen) {
-  return fen.split(" ", 4).join(" ");
-}
-function openingNames() {
-  if (namesByPosition)
-    return namesByPosition;
-  const map = /* @__PURE__ */ new Map();
-  const register = (entries, fullLineOnly) => {
-    for (const { line, en: en2, ru: ru2 } of entries) {
-      const chess = new Chess();
-      const sans = line.split(" ");
-      let ok = true;
-      for (let i = 0; i < sans.length; i++) {
-        try {
-          chess.move(sans[i]);
-        } catch {
-          ok = false;
-          break;
-        }
-        if (!fullLineOnly || i >= Math.min(3, sans.length - 1)) {
-          const ply = i + 1;
-          const key = positionKey(chess.fen());
-          const prior = map.get(key);
-          if (!prior || ply >= prior.ply)
-            map.set(key, { en: en2, ru: ru2, ply });
-        }
-      }
-      if (!ok)
-        continue;
-    }
-  };
-  register(OPENING_ROOTS, false);
-  register(BOOK_ENTRIES, true);
-  namesByPosition = map;
-  return map;
-}
-function detectOpening(chess, locale) {
-  const startFen = chess.getHeaders().FEN;
-  if (startFen && positionKey(startFen) !== "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -") {
-    return null;
-  }
-  const names = openingNames();
-  const history = chess.history();
-  if (history.length === 0)
-    return null;
-  const replay = new Chess();
-  const limit = Math.min(history.length, MAX_BOOK_PLY);
-  let found = null;
-  for (let i = 0; i < limit; i++) {
-    try {
-      replay.move(history[i]);
-    } catch {
-      break;
-    }
-    const match = names.get(positionKey(replay.fen()));
-    if (match)
-      found = match;
-  }
-  return found ? found[locale] : null;
-}
-
 // src/view.ts
-var import_obsidian9 = require("obsidian");
+var import_obsidian10 = require("obsidian");
 var VIEW_TYPE_CHESS = "chess-bot-view";
 var ILLEGAL_FLASH_MS = 340;
 var puzzlePanes = /* @__PURE__ */ new Set();
-var ChessView = class extends import_obsidian8.ItemView {
+var ChessView = class extends import_obsidian9.ItemView {
   constructor(leaf, plugin) {
     super(leaf);
     this.lastScorePiecesKey = "";
     this.historyHostEl = null;
     this.historyTitleEl = null;
+    this.historyOpeningEl = null;
     this.historyListEl = null;
     this.historyFirstBtn = null;
     this.historyPrevBtn = null;
@@ -18136,8 +19150,8 @@ var ChessView = class extends import_obsidian8.ItemView {
     this.statusEl.setAttribute("role", "status");
     this.statusEl.setAttribute("aria-live", "polite");
     this.retryBtn = statusGroup.createEl("button", { cls: "chess-bot-retry-button" });
-    (0, import_obsidian8.setIcon)(this.retryBtn, "refresh-cw");
-    (0, import_obsidian8.setTooltip)(this.retryBtn, t("tipRetry"));
+    (0, import_obsidian9.setIcon)(this.retryBtn, "refresh-cw");
+    (0, import_obsidian9.setTooltip)(this.retryBtn, t("tipRetry"));
     this.retryBtn.addEventListener("click", () => void this.maybeTriggerBot());
     this.showReplyBtn = statusGroup.createEl("button", {
       cls: "chess-bot-show-reply hidden",
@@ -18161,10 +19175,10 @@ var ChessView = class extends import_obsidian8.ItemView {
     const controls = this.topbarEl.createDiv({ cls: "chess-bot-controls" });
     const grades2 = this.topbarEl.createDiv({ cls: "chess-move-grades" });
     this.clockEl = controls.createSpan({ cls: "chess-bot-clock" });
-    (0, import_obsidian8.setIcon)(this.clockEl, "clock-3");
+    (0, import_obsidian9.setIcon)(this.clockEl, "clock-3");
     this.clockValueEl = this.clockEl.createSpan();
     this.scoreEl = controls.createSpan({ cls: "chess-bot-score" });
-    (0, import_obsidian8.setIcon)(this.scoreEl, "scale");
+    (0, import_obsidian9.setIcon)(this.scoreEl, "scale");
     this.scorePiecesEl = this.scoreEl.createSpan({ cls: "chess-bot-captured", attr: { "aria-hidden": "true" } });
     this.scoreValueEl = this.scoreEl.createSpan();
     this.lastScorePiecesKey = "";
@@ -18172,8 +19186,8 @@ var ChessView = class extends import_obsidian8.ItemView {
     this.puzzleEntry.addEventListener("click", () => this.openPuzzles());
     const iconButton = (icon, label) => {
       const button = controls.createEl("button", { cls: "chess-bot-icon-button" });
-      (0, import_obsidian8.setIcon)(button, icon);
-      (0, import_obsidian8.setTooltip)(button, label);
+      (0, import_obsidian9.setIcon)(button, icon);
+      (0, import_obsidian9.setTooltip)(button, label);
       return button;
     };
     const undoBtn = iconButton("undo-2", t("tipUndo"));
@@ -18192,18 +19206,21 @@ var ChessView = class extends import_obsidian8.ItemView {
     });
     const difficultyBtn = controls.createEl("button", {
       cls: "chess-bot-difficulty-button",
-      text: String(this.plugin.settings.difficulty)
+      text: formatBotRating(this.plugin.settings.difficulty)
     });
     const updateDifficultyLabel = () => {
-      const current = this.controller.gameDifficulty;
-      const next = this.plugin.settings.difficulty;
+      const currentLevel = this.controller.gameDifficulty;
+      const nextLevel = this.plugin.settings.difficulty;
+      const current = formatBotRating(currentLevel);
+      const next = formatBotRating(nextLevel);
+      const playerRating = this.plugin.settings.playerRating;
       difficultyBtn.empty();
-      difficultyBtn.createSpan({ cls: "chess-bot-level-prefix", text: t("levelPrefix") });
-      difficultyBtn.createSpan({ text: current === next ? String(current) : `${current}\u2192${next}` });
-      (0, import_obsidian8.setTooltip)(difficultyBtn, [
-        t("tipLevelCurrent", { current, max: MAX_DIFFICULTY }),
-        next === current ? t("tipLevelNextSame") : t("tipLevelNext", { next }),
-        this.plugin.describeLevelRecord(current),
+      difficultyBtn.createSpan({ text: currentLevel === nextLevel ? current : `${current}\u2192${next}` });
+      (0, import_obsidian9.setTooltip)(difficultyBtn, [
+        t("tipLevelCurrent", { current }),
+        nextLevel === currentLevel ? t("tipLevelNextSame") : t("tipLevelNext", { next }),
+        playerRating !== null ? t("tipPlayerRating", { rating: formatRating(playerRating) }) : "",
+        this.plugin.describeLevelRecord(currentLevel),
         t("tipLevelPick", { streak: this.plugin.describeStreak() })
       ].filter(Boolean).join(". "));
     };
@@ -18223,16 +19240,16 @@ var ChessView = class extends import_obsidian8.ItemView {
     const updateButtonStates = () => {
       const lockedByReview = this.reviewPly !== null || !!this.review?.isPracticing;
       undoBtn.disabled = lockedByReview || !this.controller.canUndo;
-      (0, import_obsidian8.setTooltip)(undoBtn, lockedByReview ? t("tipReviewFirst") : t("tipUndo"));
+      (0, import_obsidian9.setTooltip)(undoBtn, lockedByReview ? t("tipReviewFirst") : t("tipUndo"));
       const canResign = !this.controller.isGameOver && this.controller.historyLength > 0;
       const finished = this.controller.isGameOver;
       actionBtn.empty();
-      (0, import_obsidian8.setIcon)(actionBtn, canResign ? "flag" : "plus");
+      (0, import_obsidian9.setIcon)(actionBtn, canResign ? "flag" : "plus");
       actionBtn.toggleClass("finished", finished);
       if (finished)
         actionBtn.createSpan({ cls: "chess-bot-action-label", text: t("tipNewGame") });
       actionBtn.disabled = lockedByReview;
-      (0, import_obsidian8.setTooltip)(actionBtn, actionBtn.disabled ? t("tipReviewFirst") : canResign ? t("tipResign") : finished ? t("tipNewGameEnter") : t("tipNewGame"));
+      (0, import_obsidian9.setTooltip)(actionBtn, actionBtn.disabled ? t("tipReviewFirst") : canResign ? t("tipResign") : finished ? t("tipNewGameEnter") : t("tipNewGame"));
     };
     this.syncToolbar = () => {
       updateDifficultyLabel();
@@ -18299,6 +19316,13 @@ var ChessView = class extends import_obsidian8.ItemView {
       this.render();
       this.boardEl.querySelector(`[data-square="${move.from}"]`)?.focus({ preventScroll: true });
       void this.plugin.persistGame();
+    }, {
+      peekAnalysis: (move, history) => analysis.peekMove(move, history),
+      rememberAnalysis: (move, history, result) => analysis.rememberMove(move, history, result),
+      playerRating: () => this.plugin.settings.playerRating,
+      recentHistory: () => this.plugin.settings.coachHistory,
+      onRecordSummary: (record) => this.plugin.recordCoachSummary(record),
+      onSelectPly: (ply) => this.jumpToPly(ply)
     });
     this.review = new GameReview(lessons.createDiv(), (ply, variation = []) => {
       this.reviewGame = this.controller.chess;
@@ -18322,6 +19346,9 @@ var ChessView = class extends import_obsidian8.ItemView {
       this.render();
       if (focusDrill)
         this.boardEl.querySelector('[role="gridcell"][tabindex="0"]')?.focus({ preventScroll: true });
+    }, {
+      peekMove: (move, history) => analysis.peekMove(move, history),
+      rememberMove: (move, history, result) => analysis.rememberMove(move, history, result)
     });
     this.clearAncestorWidthCaps();
     this.unsubscribe = this.controller.onChange((move) => {
@@ -18504,8 +19531,8 @@ var ChessView = class extends import_obsidian8.ItemView {
     const nav = header.createDiv({ cls: "chess-history-nav" });
     const navButton = (icon, tip, onClick) => {
       const btn = nav.createEl("button", { cls: "chess-history-nav-btn", attr: { type: "button" } });
-      (0, import_obsidian8.setIcon)(btn, icon);
-      (0, import_obsidian8.setTooltip)(btn, tip);
+      (0, import_obsidian9.setIcon)(btn, icon);
+      (0, import_obsidian9.setTooltip)(btn, tip);
       btn.addEventListener("click", onClick);
       return btn;
     };
@@ -18513,6 +19540,8 @@ var ChessView = class extends import_obsidian8.ItemView {
     this.historyPrevBtn = navButton("chevron-left", t("tipPrevMove"), () => this.stepHistory(-1));
     this.historyNextBtn = navButton("chevron-right", t("tipNextMove"), () => this.stepHistory(1));
     this.historyLastBtn = navButton("chevrons-right", t("tipLivePosition"), () => this.jumpToPly(null));
+    this.historyOpeningEl = host.createDiv({ cls: "chess-history-opening" });
+    this.historyOpeningEl.hidden = true;
     this.historyListEl = host.createDiv({ cls: "chess-history-list" });
     this.historyHostEl = host;
   }
@@ -18530,9 +19559,13 @@ var ChessView = class extends import_obsidian8.ItemView {
       return;
     }
     host.hidden = false;
-    const locale = import_obsidian9.moment.locale() === "ru" ? "ru" : "en";
+    const locale = import_obsidian10.moment.locale() === "ru" ? "ru" : "en";
     const opening = detectOpening(this.viewedChess, locale) ?? detectOpening(this.controller.chess, locale);
-    titleEl.setText(opening ? `${t("movesTitle")} \xB7 ${opening}` : t("movesTitle"));
+    titleEl.setText(t("movesTitle"));
+    if (this.historyOpeningEl) {
+      this.historyOpeningEl.hidden = !opening;
+      this.historyOpeningEl.setText(opening ?? "");
+    }
     const effectivePly = this.reviewPly ?? total;
     if (this.historyFirstBtn)
       this.historyFirstBtn.disabled = effectivePly <= 0;
@@ -18634,7 +19667,8 @@ var ChessView = class extends import_obsidian8.ItemView {
         this.controller.humanColor
       );
     }
-    this.coach?.sync(this.plugin.settings.coachEnabled, this.reviewPly !== null);
+    const activeSummaryPly = this.variation.length === 0 ? this.reviewPly ?? this.controller.historyLength : null;
+    this.coach?.sync(this.plugin.settings.coachEnabled, this.reviewPly !== null, practice, activeSummaryPly);
   }
   applyOrientation() {
     const orientation = this.plugin.settings.boardOrientation;
@@ -18703,10 +19737,15 @@ var ChessView = class extends import_obsidian8.ItemView {
     if (move && !wasVariation)
       void animateMove(this.boardEl, move, step < 0 ? "backward" : "forward", interrupted);
   }
-  /** The whole ladder in one menu, each level with what it plays like and how
-   *  the games against it have gone. */
+  /** The whole ladder in one menu, each bot rating with what it plays like and
+   *  how the games against it have gone. */
   showDifficultyMenu(event) {
-    const menu = new import_obsidian8.Menu();
+    const menu = new import_obsidian9.Menu();
+    const playerRating = this.plugin.settings.playerRating;
+    if (playerRating !== null) {
+      menu.addItem((item) => item.setTitle(t("tipPlayerRating", { rating: formatRating(playerRating) })).setDisabled(true));
+      menu.addSeparator();
+    }
     const current = this.plugin.settings.difficulty;
     for (let level = MIN_DIFFICULTY; level <= MAX_DIFFICULTY; level++) {
       const value = level;
@@ -19147,7 +20186,7 @@ var ChessView = class extends import_obsidian8.ItemView {
       this.finishPromotion = finish;
       for (const type of options) {
         const btn = box.createEl("button");
-        (0, import_obsidian8.setTooltip)(btn, this.promotionLabel(type));
+        (0, import_obsidian9.setTooltip)(btn, this.promotionLabel(type));
         btn.appendChild(createPieceImage(type, color, this.doc));
         btn.addEventListener("click", () => finish(type));
       }
@@ -19437,7 +20476,7 @@ var ChessView = class extends import_obsidian8.ItemView {
     const started = this.controller.clockStarted;
     const bonus = increment > 0 ? t("clockBonus", { seconds: increment }) : "";
     this.clockEl.toggleClass("waiting", !started);
-    (0, import_obsidian8.setTooltip)(this.clockEl, t(started ? "tipClock" : "tipClockWaiting", { bonus }));
+    (0, import_obsidian9.setTooltip)(this.clockEl, t(started ? "tipClock" : "tipClockWaiting", { bonus }));
     if (remaining <= 0 && this.controller.expireHumanClock()) {
       this.sounds.play("loss");
       void this.plugin.persistGame();
@@ -19453,7 +20492,7 @@ var ChessView = class extends import_obsidian8.ItemView {
     const balance = humanPoints - botPoints;
     const material = balance > 0 ? `+${balance}` : String(balance).replace("-", "\u2212");
     this.scoreValueEl.setText(balance === 0 ? t("scoreEven") : material);
-    (0, import_obsidian8.setTooltip)(this.scoreEl, t("tipMaterial", { human: humanPoints, bot: botPoints }));
+    (0, import_obsidian9.setTooltip)(this.scoreEl, t("tipMaterial", { human: humanPoints, bot: botPoints }));
     this.scoreEl.toggleClass("advantage", balance > 0);
     this.scoreEl.toggleClass("disadvantage", balance < 0);
     if (this.scorePiecesEl) {
@@ -19505,7 +20544,7 @@ var ChessView = class extends import_obsidian8.ItemView {
 
 // src/main.ts
 var MAX_TIME_CONTROL_MINUTES = 180;
-var ChessBotPlugin = class extends import_obsidian10.Plugin {
+var ChessBotPlugin = class extends import_obsidian11.Plugin {
   constructor() {
     super(...arguments);
     this.pendingSave = null;
@@ -19671,6 +20710,10 @@ var ChessBotPlugin = class extends import_obsidian10.Plugin {
       if (!recorded)
         return false;
       this.adjustLevelRecord(recorded.level, recorded.outcome, -1);
+      if (recorded.ratingBefore !== void 0) {
+        this.settings.playerRating = recorded.ratingBefore;
+        this.settings.ratedGames = recorded.ratedGamesBefore ?? 0;
+      }
       this.controller.statsRecorded = null;
       return true;
     }
@@ -19681,8 +20724,29 @@ var ChessBotPlugin = class extends import_obsidian10.Plugin {
       return false;
     const level = this.controller.gameDifficulty;
     this.adjustLevelRecord(level, outcome, 1);
-    this.controller.statsRecorded = { level, outcome };
+    const ratingBefore = this.settings.playerRating;
+    const ratedGamesBefore = this.settings.ratedGames;
+    const updated = updatePlayerRating(ratingBefore, ratedGamesBefore, level, outcome);
+    this.settings.playerRating = updated.rating;
+    this.settings.ratedGames = updated.ratedGames;
+    this.controller.statsRecorded = {
+      level,
+      outcome,
+      ratingBefore,
+      ratedGamesBefore,
+      ratingDelta: updated.delta
+    };
     return true;
+  }
+  /** Stores one post-game coach digest per unique finished game so recurring
+   *  strengths and habits can be tracked across recent sessions. */
+  recordCoachSummary(record) {
+    if (!record.key)
+      return;
+    if (this.settings.coachHistory.some((entry) => entry.key === record.key))
+      return;
+    this.settings.coachHistory = [...this.settings.coachHistory, record].slice(-MAX_COACH_HISTORY);
+    void this.saveSettings();
   }
   /** Moves one counter by one game. A level of 0 is the "belongs to no bucket"
    *  marker a pre-existing finished game carries, and touches nothing. */
@@ -19757,19 +20821,19 @@ var ChessBotPlugin = class extends import_obsidian10.Plugin {
     this.controller.resultApplied = { from, to, streakBefore };
     let notice = "";
     if (to > from)
-      notice = t("adaptUp", { to });
+      notice = t("adaptUp", { to: formatBotRating(to) });
     else if (to < from)
-      notice = t("adaptDown", { to });
+      notice = t("adaptDown", { to: formatBotRating(to) });
     else if (outcome === "draw") {
       if (streakBefore !== 0)
         notice = t("adaptDraw");
     } else if (reached) {
-      notice = outcome === "win" ? t("adaptMax", { max: MAX_DIFFICULTY }) : t("adaptMin", { min: MIN_DIFFICULTY });
+      notice = outcome === "win" ? t("adaptMax", { max: formatBotRating(MAX_DIFFICULTY) }) : t("adaptMin", { min: formatBotRating(MIN_DIFFICULTY) });
     } else {
       notice = outcome === "win" ? t("adaptWinRun", { run: runLength, threshold }) : t("adaptLossRun", { run: runLength, threshold });
     }
     if (notice)
-      new import_obsidian10.Notice(notice, 5e3);
+      new import_obsidian11.Notice(notice, 5e3);
     return true;
   }
   /** Pushes settings the board mirrors (level, colour, sound, move arrow) back
@@ -19807,6 +20871,15 @@ var ChessBotPlugin = class extends import_obsidian10.Plugin {
     const streak = Math.round(Number(this.settings.resultStreak));
     this.settings.resultStreak = Number.isFinite(streak) ? streak : 0;
     this.settings.levelStats = sanitizeLevelStats(this.settings.levelStats);
+    const sanitizedRating = sanitizePlayerRating(
+      raw?.playerRating,
+      raw?.ratedGames,
+      this.settings.levelStats,
+      this.settings.difficulty
+    );
+    this.settings.playerRating = sanitizedRating.playerRating;
+    this.settings.ratedGames = sanitizedRating.ratedGames;
+    this.settings.coachHistory = sanitizeCoachHistory(raw?.coachHistory);
     this.settings.puzzleSeries = restorePuzzleSeries(raw?.puzzleSeries);
     const solved = this.settings.solvedPuzzles;
     this.settings.solvedPuzzles = Array.isArray(solved) ? [...new Set(solved.filter((id) => typeof id === "string" && /^[a-zA-Z0-9]{5}$/.test(id)))] : [];

@@ -3,6 +3,7 @@ import { Chess, type Move, type PieceSymbol, type Square } from "chess.js";
 import type ChessBotPlugin from "./main";
 import type { GameController } from "./game-controller";
 import { clampDifficulty, formatRecord, MAX_DIFFICULTY, MIN_DIFFICULTY } from "./types";
+import { formatBotRating, formatRating } from "./rating";
 import { describeDifficulty, t } from "./i18n";
 import type { I18nKey } from "./i18n";
 import type { Difficulty, PlayerColor } from "./types";
@@ -62,6 +63,7 @@ export class ChessView extends ItemView {
   private lastScorePiecesKey = "";
   private historyHostEl: HTMLElement | null = null;
   private historyTitleEl: HTMLElement | null = null;
+  private historyOpeningEl: HTMLElement | null = null;
   private historyListEl: HTMLElement | null = null;
   private historyFirstBtn: HTMLButtonElement | null = null;
   private historyPrevBtn: HTMLButtonElement | null = null;
@@ -238,20 +240,23 @@ export class ChessView extends ItemView {
 
     const difficultyBtn = controls.createEl("button", {
       cls: "chess-bot-difficulty-button",
-      text: String(this.plugin.settings.difficulty)
+      text: formatBotRating(this.plugin.settings.difficulty)
     });
     const updateDifficultyLabel = () => {
-      const current = this.controller.gameDifficulty;
-      const next = this.plugin.settings.difficulty;
+      const currentLevel = this.controller.gameDifficulty;
+      const nextLevel = this.plugin.settings.difficulty;
+      const current = formatBotRating(currentLevel);
+      const next = formatBotRating(nextLevel);
+      const playerRating = this.plugin.settings.playerRating;
       difficultyBtn.empty();
-      difficultyBtn.createSpan({ cls: "chess-bot-level-prefix", text: t("levelPrefix") });
-      difficultyBtn.createSpan({ text: current === next ? String(current) : `${current}→${next}` });
+      difficultyBtn.createSpan({ text: currentLevel === nextLevel ? current : `${current}→${next}` });
       // One line: the tooltip is a single run of text, so a newline in here
       // would come out as a space anyway.
       setTooltip(difficultyBtn, [
-        t("tipLevelCurrent", { current, max: MAX_DIFFICULTY }),
-        next === current ? t("tipLevelNextSame") : t("tipLevelNext", { next }),
-        this.plugin.describeLevelRecord(current),
+        t("tipLevelCurrent", { current }),
+        nextLevel === currentLevel ? t("tipLevelNextSame") : t("tipLevelNext", { next }),
+        playerRating !== null ? t("tipPlayerRating", { rating: formatRating(playerRating) }) : "",
+        this.plugin.describeLevelRecord(currentLevel),
         t("tipLevelPick", { streak: this.plugin.describeStreak() })
       ].filter(Boolean).join(". "));
     };
@@ -351,6 +356,13 @@ export class ChessView extends ItemView {
       this.render();
       this.boardEl.querySelector<HTMLElement>(`[data-square="${move.from}"]`)?.focus({ preventScroll: true });
       void this.plugin.persistGame();
+    }, {
+      peekAnalysis: (move, history) => analysis.peekMove(move, history),
+      rememberAnalysis: (move, history, result) => analysis.rememberMove(move, history, result),
+      playerRating: () => this.plugin.settings.playerRating,
+      recentHistory: () => this.plugin.settings.coachHistory,
+      onRecordSummary: record => this.plugin.recordCoachSummary(record),
+      onSelectPly: ply => this.jumpToPly(ply)
     });
     this.review = new GameReview(lessons.createDiv(), (ply, variation = []) => {
       this.reviewGame = this.controller.chess;
@@ -370,6 +382,9 @@ export class ChessView extends ItemView {
       this.clearAnnotations();
       this.render();
       if (focusDrill) this.boardEl.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]')?.focus({ preventScroll: true });
+    }, {
+      peekMove: (move, history) => analysis.peekMove(move, history),
+      rememberMove: (move, history, result) => analysis.rememberMove(move, history, result)
     });
 
     this.clearAncestorWidthCaps();
@@ -557,6 +572,8 @@ export class ChessView extends ItemView {
     this.historyPrevBtn = navButton("chevron-left", t("tipPrevMove"), () => this.stepHistory(-1));
     this.historyNextBtn = navButton("chevron-right", t("tipNextMove"), () => this.stepHistory(1));
     this.historyLastBtn = navButton("chevrons-right", t("tipLivePosition"), () => this.jumpToPly(null));
+    this.historyOpeningEl = host.createDiv({ cls: "chess-history-opening" });
+    this.historyOpeningEl.hidden = true;
     this.historyListEl = host.createDiv({ cls: "chess-history-list" });
     this.historyHostEl = host;
   }
@@ -576,7 +593,11 @@ export class ChessView extends ItemView {
     host.hidden = false;
     const locale = moment.locale() === "ru" ? "ru" : "en";
     const opening = detectOpening(this.viewedChess, locale) ?? detectOpening(this.controller.chess, locale);
-    titleEl.setText(opening ? `${t("movesTitle")} · ${opening}` : t("movesTitle"));
+    titleEl.setText(t("movesTitle"));
+    if (this.historyOpeningEl) {
+      this.historyOpeningEl.hidden = !opening;
+      this.historyOpeningEl.setText(opening ?? "");
+    }
 
     const effectivePly = this.reviewPly ?? total;
     if (this.historyFirstBtn) this.historyFirstBtn.disabled = effectivePly <= 0;
@@ -666,7 +687,10 @@ export class ChessView extends ItemView {
       this.analysis?.sync(this.controller.chess, this.viewedChess, this.viewedLastMove, this.reviewPly,
         this.variation, this.flipped, this.controller.humanColor);
     }
-    this.coach?.sync(this.plugin.settings.coachEnabled, this.reviewPly !== null);
+    const activeSummaryPly = this.variation.length === 0
+      ? (this.reviewPly ?? this.controller.historyLength)
+      : null;
+    this.coach?.sync(this.plugin.settings.coachEnabled, this.reviewPly !== null, practice, activeSummaryPly);
   }
 
   private applyOrientation(): void {
@@ -731,10 +755,17 @@ export class ChessView extends ItemView {
     if (move && !wasVariation) void animateMove(this.boardEl, move, step < 0 ? "backward" : "forward", interrupted);
   }
 
-  /** The whole ladder in one menu, each level with what it plays like and how
-   *  the games against it have gone. */
+  /** The whole ladder in one menu, each bot rating with what it plays like and
+   *  how the games against it have gone. */
   private showDifficultyMenu(event: MouseEvent): void {
     const menu = new Menu();
+    const playerRating = this.plugin.settings.playerRating;
+    if (playerRating !== null) {
+      menu.addItem(item => item
+        .setTitle(t("tipPlayerRating", { rating: formatRating(playerRating) }))
+        .setDisabled(true));
+      menu.addSeparator();
+    }
     const current = this.plugin.settings.difficulty;
     for (let level = MIN_DIFFICULTY; level <= MAX_DIFFICULTY; level++) {
       const value = level as Difficulty;

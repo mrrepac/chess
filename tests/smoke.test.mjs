@@ -32,6 +32,8 @@ export default async function run() {
     /\.chess-bot-board\s*\{[^}]*--no-tooltip:\s*true/s.test(styles));
   s.check("move history scrolls its own list instead of calling scrollIntoView on the whole pane",
     !/\.scrollIntoView\b\s*(?:\?\.)?\s*\(/.test(viewSource) && /scrollHistoryItemIntoView/.test(viewSource));
+  s.check("opening names render on their own full-width line instead of truncating beside the nav buttons",
+    /chess-history-opening/.test(viewSource) && /\.chess-history-opening\s*\{[^}]*white-space:\s*normal/s.test(styles));
   s.check("mobile layout disables scroll anchoring and keeps constant phone bottom padding",
     /overflow-anchor:\s*none/.test(styles) && !/margin-block-end:.*--navbar-height/.test(styles));
   s.check("closing a view dismisses a promotion picker mounted on document.body",
@@ -474,7 +476,31 @@ export default async function run() {
     endGameAs(counted.controller, "win");
     const fresh = await bootWith({ difficulty: 2, playerColor: "w" });
     s.check("a fresh install does not inherit another game's tally",
-      () => Object.keys(fresh.settings.levelStats).length === 0);
+      () => Object.keys(fresh.settings.levelStats).length === 0 && fresh.settings.playerRating === null);
+  }
+
+  {
+    const p = await bootWith({ difficulty: 5, adaptiveDifficulty: true, adaptiveThreshold: 1, playerColor: "w" });
+    s.check("a brand-new vault starts without a personal rating until a game finishes",
+      p.settings.playerRating === null && p.settings.ratedGames === 0);
+    const noticesBefore = notices.length;
+    endGameAs(p.controller, "win");
+    s.check("finishing a game updates personal rating, records delta, and announces the new bot rating",
+      () => p.settings.playerRating > 900
+        && p.settings.ratedGames === 1
+        && p.controller.statsRecorded?.ratingDelta > 0
+        && /~1100/.test(notices[noticesBefore] ?? ""));
+    p.controller.undoHumanTurn();
+    s.check("undoing back into a live game restores personal rating and game count exactly",
+      () => p.settings.playerRating === null && p.settings.ratedGames === 0);
+
+    const migrated = await bootWith({
+      difficulty: 6,
+      levelStats: { 5: { wins: 9, losses: 9, draws: 0 }, 6: { wins: 4, losses: 8, draws: 0 } }
+    });
+    s.check("existing vaults seed an initial personal rating from past per-level statistics",
+      () => migrated.settings.playerRating >= 880 && migrated.settings.playerRating <= 980
+        && migrated.settings.ratedGames === 30);
   }
 
   return s.report();

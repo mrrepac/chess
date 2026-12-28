@@ -5,10 +5,13 @@ import { ChessView, VIEW_TYPE_CHESS } from "./view";
 import { applySeriesAction, isSeriesPuzzleFinished, restorePuzzleSeries, type PuzzleSeriesPort } from "./puzzle-series";
 import { describeRecord, t } from "./i18n";
 import {
+  formatBotRating, MAX_COACH_HISTORY, sanitizeCoachHistory, sanitizePlayerRating, updatePlayerRating
+} from "./rating";
+import {
   clampAdaptiveThreshold, clampDifficulty, DEFAULT_SETTINGS, MAX_DIFFICULTY,
   MIN_DIFFICULTY, parseReplyDelay, sanitizeLevelStats
 } from "./types";
-import type { ChessBotSettings, Difficulty, GameOutcome, LevelRecord } from "./types";
+import type { ChessBotSettings, CoachGameRecord, Difficulty, GameOutcome, LevelRecord } from "./types";
 
 /** Well past the longest the settings tab offers. Only there to keep a nonsense
  *  value out of the clock arithmetic; the dropdown tops out at an hour. */
@@ -188,6 +191,10 @@ export default class ChessBotPlugin extends Plugin {
     if (!this.controller.isGameOver) {
       if (!recorded) return false;
       this.adjustLevelRecord(recorded.level, recorded.outcome, -1);
+      if (recorded.ratingBefore !== undefined) {
+        this.settings.playerRating = recorded.ratingBefore;
+        this.settings.ratedGames = recorded.ratedGamesBefore ?? 0;
+      }
       this.controller.statsRecorded = null;
       return true;
     }
@@ -198,8 +205,28 @@ export default class ChessBotPlugin extends Plugin {
 
     const level = this.controller.gameDifficulty;
     this.adjustLevelRecord(level, outcome, 1);
-    this.controller.statsRecorded = { level, outcome };
+    const ratingBefore = this.settings.playerRating;
+    const ratedGamesBefore = this.settings.ratedGames;
+    const updated = updatePlayerRating(ratingBefore, ratedGamesBefore, level, outcome);
+    this.settings.playerRating = updated.rating;
+    this.settings.ratedGames = updated.ratedGames;
+    this.controller.statsRecorded = {
+      level,
+      outcome,
+      ratingBefore,
+      ratedGamesBefore,
+      ratingDelta: updated.delta
+    };
     return true;
+  }
+
+  /** Stores one post-game coach digest per unique finished game so recurring
+   *  strengths and habits can be tracked across recent sessions. */
+  recordCoachSummary(record: CoachGameRecord): void {
+    if (!record.key) return;
+    if (this.settings.coachHistory.some(entry => entry.key === record.key)) return;
+    this.settings.coachHistory = [...this.settings.coachHistory, record].slice(-MAX_COACH_HISTORY);
+    void this.saveSettings();
   }
 
   /** Moves one counter by one game. A level of 0 is the "belongs to no bucket"
@@ -277,15 +304,15 @@ export default class ChessBotPlugin extends Plugin {
     this.controller.resultApplied = { from, to, streakBefore };
 
     let notice = "";
-    if (to > from) notice = t("adaptUp", { to });
-    else if (to < from) notice = t("adaptDown", { to });
+    if (to > from) notice = t("adaptUp", { to: formatBotRating(to) });
+    else if (to < from) notice = t("adaptDown", { to: formatBotRating(to) });
     else if (outcome === "draw") {
       if (streakBefore !== 0) notice = t("adaptDraw");
     } else if (reached) {
       // The streak filled up but the level had nowhere left to go.
       notice = outcome === "win"
-        ? t("adaptMax", { max: MAX_DIFFICULTY })
-        : t("adaptMin", { min: MIN_DIFFICULTY });
+        ? t("adaptMax", { max: formatBotRating(MAX_DIFFICULTY) })
+        : t("adaptMin", { min: formatBotRating(MIN_DIFFICULTY) });
     } else {
       notice = outcome === "win"
         ? t("adaptWinRun", { run: runLength, threshold })
@@ -345,6 +372,15 @@ export default class ChessBotPlugin extends Plugin {
     this.settings.resultStreak = Number.isFinite(streak) ? streak : 0;
 
     this.settings.levelStats = sanitizeLevelStats(this.settings.levelStats);
+    const sanitizedRating = sanitizePlayerRating(
+      raw?.playerRating,
+      raw?.ratedGames,
+      this.settings.levelStats,
+      this.settings.difficulty
+    );
+    this.settings.playerRating = sanitizedRating.playerRating;
+    this.settings.ratedGames = sanitizedRating.ratedGames;
+    this.settings.coachHistory = sanitizeCoachHistory(raw?.coachHistory);
     this.settings.puzzleSeries = restorePuzzleSeries(raw?.puzzleSeries);
     const solved = this.settings.solvedPuzzles;
     this.settings.solvedPuzzles = Array.isArray(solved)

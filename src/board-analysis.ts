@@ -51,12 +51,27 @@ export class BoardAnalysis {
     const pending = this.clients[move.color].analyze({
       fen: move.before, startFen: this.game?.getHeaders().FEN, playedSan: move.san, sanHistory: historyBefore
     });
-    this.cache.set(key, pending);
-    if (this.cache.size > 160) this.cache.delete(this.cache.keys().next().value);
+    this.storeCache(key, pending);
     void pending.catch(() => {
       if (this.cache.get(key) === pending) this.cache.delete(key);
     });
     return pending;
+  }
+
+  /** Returns an already cached (or in-flight) analysis without starting a worker request. */
+  peekMove(move: Move, historyBefore: string[]): Promise<PositionAnalysis> | undefined {
+    return this.cache.get(JSON.stringify([move.before, historyBefore, move.san]));
+  }
+
+  /** Shares an analysis completed by the coach or game-review worker back into the board cache. */
+  rememberMove(move: Move, historyBefore: string[], result: PositionAnalysis): void {
+    const key = JSON.stringify([move.before, historyBefore, move.san]);
+    if (!this.cache.has(key)) this.storeCache(key, Promise.resolve(result));
+  }
+
+  private storeCache(key: string, entry: Promise<PositionAnalysis>): void {
+    this.cache.set(key, entry);
+    if (this.cache.size > 400) this.cache.delete(this.cache.keys().next().value);
   }
 
   sync(game: Chess, position: Chess, last: Move | null, historyPly: number | null,

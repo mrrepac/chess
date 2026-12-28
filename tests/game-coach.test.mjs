@@ -8,6 +8,7 @@ class ElementStub {
   constructor(doc = { activeElement: null }, options = {}) {
     this.ownerDocument = doc;
     this.text = options.text ?? "";
+    if (options.cls) options.cls.split(/\s+/).filter(Boolean).forEach(c => this.classes.add(c));
   }
   createEl(_tag, options) { const child = new ElementStub(this.ownerDocument, options); this.children.push(child); return child; }
   createDiv(options) { return this.createEl("div", options); }
@@ -194,6 +195,91 @@ export default async function run() {
     assert.equal(second.message.text, "Попробуйте другой ход.");
     assert.equal(second.choices.hidden, true);
     assert.equal(second.action.hidden, false);
+    return true;
+  });
+
+  s.check("finished games automatically trigger a post-game coach debrief, reuse cached grades, and jump to cited moves", async () => {
+    const controller = new GameController();
+    const host = new ElementStub();
+    const board = { querySelectorAll: () => [], querySelector: () => null };
+    const cachedMoves = new Map();
+    const recorded = [];
+    const jumpedPlies = [];
+
+    for (const san of ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "Ng5", "Bc5", "Nxf7", "Qe7", "Nxh8"]) {
+      controller.lastMove = controller.chess.move(san);
+    }
+    controller.resign();
+    controller.statsRecorded = { level: 5, outcome: "loss", ratingBefore: 900, ratedGamesBefore: 5, ratingDelta: -14 };
+
+    const history = controller.chess.history({ verbose: true });
+    // Pre-cache the first human move to prove peekAnalysis is reused without worker calls.
+    cachedMoves.set("e4", Promise.resolve({
+      best: { san: ["e4"], scoreCp: 30, mateIn: null },
+      played: { san: ["e4"], scoreCp: 30, mateIn: null },
+      quality: "book",
+      lossCp: 0,
+      depth: 3
+    }));
+
+    const coach = new GameCoach(host, board, controller, () => {}, undefined, undefined, {
+      peekAnalysis: move => cachedMoves.get(move.san),
+      rememberAnalysis: (move, _before, res) => cachedMoves.set(move.san, Promise.resolve(res)),
+      playerRating: () => 886,
+      recentHistory: () => [],
+      onRecordSummary: rec => recorded.push(rec),
+      onSelectPly: ply => jumpedPlies.push(ply)
+    });
+
+    const workerCalls = [];
+    coach.client.analyze = async req => {
+      workerCalls.push(req.playedSan);
+      if (req.playedSan === "Nxf7") {
+        return {
+          best: { san: ["Bxf7+"], scoreCp: 220, mateIn: null },
+          played: { san: ["Nxf7", "Rf8"], scoreCp: -90, mateIn: null },
+          quality: "mistake",
+          lossCp: 310,
+          depth: 3
+        };
+      }
+      return {
+        best: { san: [req.playedSan], scoreCp: 40, mateIn: null },
+        played: { san: [req.playedSan], scoreCp: 40, mateIn: null },
+        quality: "best",
+        lossCp: 0,
+        depth: 3
+      };
+    };
+
+    coach.sync(true, false, false, history.length);
+    for (let i = 0; i < 12; i++) await flush();
+
+    assert.equal(host.hidden, false);
+    assert.equal(coach.summaryEl.hidden, false);
+    assert.ok(!workerCalls.includes("e4"), "cached move e4 must not be re-analyzed");
+    assert.deepEqual(workerCalls, ["Nf3", "Bc4", "Ng5", "Nxf7", "Nxh8"]);
+    assert.equal(recorded.length, 1);
+
+    const collectText = el => [el.text, ...el.children.map(collectText)].filter(Boolean).join(" ");
+    const allText = collectText(coach.summaryEl);
+    assert.match(allText, /Эта партия/);
+    assert.match(allText, /Точность/);
+    assert.match(allText, /~886 \(−14\)/);
+    assert.match(allText, /Что получилось хорошо/);
+    assert.match(allText, /Над чем поработать/);
+
+    const findChip = el => (el.classes?.has("chess-coach-move-chip") ? el : el.children.map(findChip).find(Boolean));
+    const chip = findChip(coach.summaryEl);
+    assert.ok(chip, "expected clickable move chip in post-game summary");
+    chip.handlers.click();
+    assert.equal(jumpedPlies.length, 1);
+
+    // Blind mistake practice hides the coach summary so solutions are never spoiled.
+    coach.sync(true, true, true, 8);
+    assert.equal(host.hidden, true);
+    coach.sync(true, true, false, 8);
+    assert.equal(host.hidden, false);
     return true;
   });
   return s.report();

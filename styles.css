@@ -100,6 +100,17 @@
   font-size: 0.96em;
   font-weight: 600;
 }
+.chess-history-opening {
+  min-width: 0;
+  margin-top: -2px;
+  color: var(--chess-muted);
+  font-size: 0.92em;
+  font-weight: 500;
+  line-height: 1.32;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.chess-history-opening[hidden] { display: none; }
 .chess-history-nav {
   display: inline-flex;
   align-items: center;
@@ -225,6 +236,117 @@
 .chess-game-coach .chess-coach-try {
   color: var(--chess-action-text);
   background: var(--chess-action);
+}
+.chess-coach-summary {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+  font-size: 0.95em;
+  line-height: 1.38;
+  font-variant-numeric: tabular-nums;
+}
+.chess-coach-summary[hidden] { display: none; }
+.chess-coach-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chess-coach-rating-badge {
+  flex: 1 1 90px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--chess-button);
+  border: 1px solid var(--chess-edge);
+  border-radius: 7px;
+}
+.chess-coach-badge-label {
+  color: var(--chess-muted);
+  font-size: 0.84em;
+  font-weight: 500;
+}
+.chess-coach-badge-value {
+  color: var(--chess-ink);
+  font-size: 1.15em;
+  font-weight: 700;
+}
+.chess-coach-meta {
+  color: var(--chess-muted);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+.chess-coach-short {
+  color: var(--chess-ink);
+  overflow-wrap: anywhere;
+}
+.chess-coach-phases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.chess-coach-phase-pill {
+  padding: 2px 7px;
+  color: var(--chess-muted);
+  background: var(--chess-button);
+  border: 1px solid var(--chess-edge);
+  border-radius: 999px;
+  font-size: 0.86em;
+  font-weight: 550;
+}
+.chess-coach-section {
+  display: grid;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--chess-edge);
+}
+.chess-coach-section-title {
+  font-size: 0.88em;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+.chess-coach-section.is-good .chess-coach-section-title { color: var(--chess-good); }
+.chess-coach-section.is-work .chess-coach-section-title { color: var(--chess-warn); }
+.chess-coach-bullet {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chess-game-coach .chess-coach-move-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  height: auto;
+  margin-inline-start: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--chess-edge);
+  border-radius: 4px;
+  box-shadow: none;
+  font: 550 0.92em/1.25 var(--font-monospace, monospace);
+  vertical-align: baseline;
+  cursor: pointer;
+}
+.chess-game-coach .chess-coach-move-chip:hover {
+  background: color-mix(in srgb, var(--chess-button) 86%, var(--chess-ink));
+}
+.chess-game-coach .chess-coach-move-chip.active {
+  color: var(--chess-action-text);
+  background: var(--chess-action);
+  border-color: var(--chess-action);
+}
+.chess-coach-move-inline {
+  font-family: var(--font-monospace, monospace);
+  font-weight: 600;
+}
+.chess-coach-trend {
+  padding: 6px 8px;
+  color: var(--chess-muted);
+  background: var(--chess-button);
+  border: 1px solid var(--chess-edge);
+  border-radius: 6px;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
 }
 .chess-bot-view:not(.chess-solving-puzzle) .chess-bot-square.chess-coach-square { outline: 3px dashed #205f52; outline-offset: -4px; }
 

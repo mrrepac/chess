@@ -67,6 +67,11 @@ interface PracticeSession {
   hint: Square | null;
 }
 
+export interface ReviewCachePort {
+  peekMove?: (move: Move, historyBefore: string[]) => Promise<PositionAnalysis> | undefined;
+  rememberMove?: (move: Move, historyBefore: string[], result: PositionAnalysis) => void;
+}
+
 /** Each pane owns its worker and browsing position. No action writes to the game. */
 export class GameReview {
   private readonly client = new AnalysisClient();
@@ -107,7 +112,11 @@ export class GameReview {
     return undefined;
   }
 
-  constructor(private host: HTMLElement, private showPosition: ShowPosition) {
+  constructor(
+    private host: HTMLElement,
+    private showPosition: ShowPosition,
+    private cachePort?: ReviewCachePort
+  ) {
     host.addClass("chess-game-review");
     host.setAttribute("role", "region");
     host.setAttribute("aria-label", tr("title"));
@@ -183,9 +192,24 @@ export class GameReview {
       while (this.results.length < this.moves.length) {
         const index = this.results.length;
         const move = this.moves[index];
-        const result = await this.client.analyze({
-          fen: move.before, startFen: this.moves[0].before, sanHistory: this.history.slice(0, index), playedSan: move.san
-        });
+        const historyBefore = this.history.slice(0, index);
+        const cached = this.cachePort?.peekMove?.(move, historyBefore);
+        let result: PositionAnalysis | undefined;
+        if (cached) {
+          try {
+            result = await cached;
+          } catch {
+            result = undefined;
+          }
+        }
+        if (!result) {
+          result = await this.client.analyze({
+            fen: move.before, startFen: this.moves[0].before, sanHistory: historyBefore, playedSan: move.san
+          });
+          if (token === this.token && result.quality && result.played && result.best.san.length) {
+            this.cachePort?.rememberMove?.(move, historyBefore, result);
+          }
+        }
         if (token !== this.token) return;
         if (!result.quality || !result.played || !result.best.san.length) throw Error("Missing move analysis");
         this.results.push(result);
